@@ -2,7 +2,7 @@
 
 ## Scope and agreed constraints
 
-The 19 apps in [`apps.json`](apps.json) are active. Audio and Converter are deprecated. Messages has been removed. [Center](Colibry%20Center/PLAN.md) is a proposal. Preserve the active apps' numeric selections, Android application IDs, saved preferences, data and release signing identity.
+The 20 apps in [`apps.json`](apps.json) are active. Audio and Converter are deprecated. Messages has been removed. [Center](Colibry%20Center/) is app 20. Preserve the active apps' numeric selections, Android application IDs, saved preferences, data and release signing identity.
 
 - Do not run app builds, APK/AAB generation, Gradle builds or installs.
 - Static analysis and focused unit/widget/script tests are allowed.

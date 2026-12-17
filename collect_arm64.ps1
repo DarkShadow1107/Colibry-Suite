@@ -31,7 +31,6 @@ $UnknownAbis = @($Abis | Where-Object { $ExpectedAbis -notcontains $_ })
 if ($UnknownAbis.Count -gt 0) {
   throw "Unknown collection ABI(s): $($UnknownAbis -join ', '). Expected: $($ExpectedAbis -join ', ')."
 }
-$VersionParts = Get-ZenithVersionParts -Version ([string]$Registry.suiteVersion)
 $DistPath = Join-Path $Root 'dist'
 $ResolvedApps = @(Resolve-ZenithApps -Apps $AllApps -Selection $Selection)
 if ($ValidateOnly) {
@@ -85,6 +84,7 @@ if (-not (Test-Path -LiteralPath $DistPath -PathType Container)) {
 $FailureMessages = [System.Collections.Generic.List[string]]::new()
 foreach ($App in $Apps) {
   $AppPath = Join-Path $Root $App.Dir
+  $VersionParts = Get-ColibryRelease $AppPath
   foreach ($Abi in $Abis) {
     $SourceName = "Colibry-$($App.Name)-$Abi.apk"
     $SourceApk = Join-Path (Join-Path $AppPath 'dist') $SourceName

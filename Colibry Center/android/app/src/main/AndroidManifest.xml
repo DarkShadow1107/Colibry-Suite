@@ -1,0 +1,46 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <queries>
+        <package android:name="com.colibry.calendar"/>
+        <package android:name="com.colibry.calculator"/>
+        <package android:name="com.colibry.clock"/>
+        <package android:name="com.colibry.files"/>
+        <package android:name="com.colibry.gallery"/>
+        <package android:name="com.colibry.notes"/>
+        <package android:name="com.colibry.player"/>
+        <package android:name="com.colibry.pdf"/>
+        <package android:name="com.colibry.weather"/>
+        <package android:name="com.colibry.phone"/>
+        <package android:name="com.colibry.gamecenter"/>
+        <package android:name="com.colibry.passwordmanager"/>
+        <package android:name="com.colibry.desktop"/>
+        <package android:name="com.colibry.island"/>
+        <package android:name="com.colibry.watch"/>
+        <package android:name="com.colibry.browser"/>
+        <package android:name="com.colibry.keyboard"/>
+        <package android:name="com.colibry.files.wear"/>
+        <package android:name="com.colibry.health"/>
+    </queries>
+    <application android:label="Center" android:name="${applicationName}"
+        android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
+        android:allowBackup="false" android:usesCleartextTraffic="false">
+        <activity android:name=".MainActivity" android:exported="true"
+            android:launchMode="singleTop" android:theme="@style/CenterTheme"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
+            android:hardwareAccelerated="true" android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+        <meta-data android:name="flutterEmbedding" android:value="2"/>
+        <provider android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates" android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_paths"/>
+        </provider>
+    </application>
+</manifest>

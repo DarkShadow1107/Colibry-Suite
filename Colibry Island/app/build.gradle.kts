@@ -23,8 +23,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // Suite release version (apps.json).
-        versionCode = 95
-        versionName = "0.95.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
         resourceConfigurations += listOf("en", "fr", "es")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

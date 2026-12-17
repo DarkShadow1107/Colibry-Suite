@@ -32,8 +32,8 @@ android {
         applicationId = "com.colibry.gamecenter"
         minSdk = 24
         targetSdk = 36
-        versionCode = 95
-        versionName = "0.95.0"
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
     }
 
     signingConfigs {

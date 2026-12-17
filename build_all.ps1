@@ -1,4 +1,4 @@
-#requires -Version 7.0
+#requires -Version 7.2
 [CmdletBinding()]
 param(
   [string]$Selection,
@@ -7,6 +7,7 @@ param(
   [switch]$SkipFedoraRuntime,
   [switch]$NonInteractive,
   [switch]$AllowDebugSigning,
+  [switch]$LocalOnly,
   [switch]$ValidateOnly
 )
 
@@ -35,7 +36,6 @@ if (-not (Test-Path -LiteralPath $ValidateScript -PathType Leaf)) {
 & $ValidateScript -RegistryPath $RegistryPath
 $Registry = Get-Content -LiteralPath $RegistryPath -Raw | ConvertFrom-Json
 $Apps = @($Registry.apps)
-$VersionParts = Get-ZenithVersionParts -Version ([string]$Registry.suiteVersion)
 $ExpectedAbis = @($Registry.artifactAbis | ForEach-Object { [string]$_ })
 $CollectAbis = @($CollectAbis | ForEach-Object { [string]$_ } | Select-Object -Unique)
 $UnknownCollectAbis = @($CollectAbis | Where-Object { $ExpectedAbis -notcontains $_ })
@@ -69,9 +69,23 @@ if ($Choice -eq 'a' -or $Choice -eq 'abort') {
 }
 
 $Selected = @(Resolve-ZenithApps -Apps $Apps -Selection $Choice)
+$Publish = !$LocalOnly -and !$AllowDebugSigning -and !$SkipFedoraRuntime
+$Versions = @{}
+foreach ($App in $Selected) {
+  $Versions[$App.Name] = Get-ColibryRelease (Join-Path $Root $App.Dir)
+}
 if ($ValidateOnly) {
-  $Selected | Select-Object Num, Name, Dir, @{Name='Engine';Expression={ if (Test-ZenithAppIsNative -Path (Join-Path $Root $_.Dir)) { 'Gradle' } else { 'Flutter' } }}
+  $Selected | Select-Object Num, Name, Dir, @{Name='Release';Expression={ Split-Path -Leaf $Versions[$_.Name].File }}
+  Write-Host $(if ($Publish) { "Preview: ARM64 beta prerelease on $($Registry.repository)" } else { 'Preview: local only' })
   return
+}
+if ($Publish) {
+  if ($CollectAbis -notcontains 'arm64-v8a') { throw 'Publishing requires arm64-v8a. Use -LocalOnly for other ABIs.' }
+  . (Join-Path $Root 'github_release.ps1')
+  Write-Host "Publishing verified ARM64 APKs to $($Registry.repository) as a beta prerelease." -ForegroundColor Cyan
+  Test-ColibryPublisher -Registry $Registry -Selected $Selected -Versions $Versions
+} else {
+  Write-Host 'Local build only. GitHub publishing disabled.' -ForegroundColor Yellow
 }
 
 # Desktop ships the pinned ARM64 Fedora runtime. An explicit checkout or
@@ -142,6 +156,9 @@ if ([string]::IsNullOrWhiteSpace($ApkSignerPath)) {
   }
 }
 $ExpectedSigner = if ($VerifySignatures) { Get-ZenithConfiguredSignerSha256 }
+if ($Publish -and (!$VerifySignatures -or $ExpectedSigner -ne $Registry.signerSha256)) {
+  throw 'Production signing certificate does not match the Center trust pin.'
+}
 
 $Global:Built = 0
 $Global:BuiltApps = [System.Collections.Generic.List[object]]::new()
@@ -183,7 +200,7 @@ function Write-CrashReport {
     "[$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz')] $AppName ($AppDir)"
     "Failure: $FailureReason"
     "Exit code: $ExitCode"
-    "Version: $($Registry.suiteVersion)"
+    "Version: $(if ($Versions[$AppName]) { Split-Path -Leaf $Versions[$AppName].File } else { 'multiple' })"
     "Command: $BuildCommand"
     'Build output:'
     $OutputText
@@ -213,6 +230,7 @@ function Build-App {
   param([Parameter(Mandatory = $true)] $App)
 
   $AppPath = Join-Path $Root $App.Dir
+  $VersionParts = $Versions[$App.Name]
   $DistPath = Join-Path $AppPath 'dist'
   $IsNative = Test-ZenithAppIsNative -Path $AppPath
   $OutputPath = if ($IsNative) {
@@ -221,7 +239,7 @@ function Build-App {
     Join-Path $AppPath $BuildDir
   }
   $BuildCommand = if ($IsNative) {
-    "gradlew assembleRelease --stacktrace (native Kotlin)"
+    "gradlew assembleRelease -PcolibryName=$($VersionParts.Name) -PcolibryCode=$($VersionParts.Code)"
   } else {
     "flutter build apk --release --split-per-abi --build-name $($VersionParts.Name) --build-number $($VersionParts.Code)"
   }
@@ -254,7 +272,13 @@ function Build-App {
       try {
         $env:ANDROID_HOME = $NativeSdkRoot
         $env:ANDROID_SDK_ROOT = $NativeSdkRoot
-        & .\gradlew.bat assembleRelease --stacktrace "-Dorg.gradle.java.home=$NativeJavaHome" 2>&1 |
+        if ($Publish -and $App.Name -eq 'Watch') {
+          $WearOutput = Join-Path $ProjectPath 'wear/build/outputs/apk/release/wear-release.apk'
+          if (Test-Path -LiteralPath $WearOutput) { Remove-Item -LiteralPath $WearOutput -Force }
+        }
+        & .\gradlew.bat assembleRelease --stacktrace "-Dorg.gradle.java.home=$NativeJavaHome" `
+          "-PcolibryName=$($VersionParts.Name)" "-PcolibryCode=$($VersionParts.Code)" `
+          "-PcolibryArm64=$($Publish.ToString().ToLowerInvariant())" 2>&1 |
           Tee-Object -Variable BuildOutput
       } finally {
         $env:ANDROID_HOME = $OldAndroidHome
@@ -284,9 +308,7 @@ function Build-App {
     }
     # Native Gradle with universalApk also emits app-universal-release.apk; it is
     # not part of the per-ABI artifact set this suite produces.
-    if ($IsNative) {
-      $AllApkFiles = @($AllApkFiles | Where-Object { $_.BaseName -notmatch '^app-universal-release$' })
-    }
+    $AllApkFiles = @($AllApkFiles | Where-Object { $_.BaseName -notmatch '^app-universal-release$' })
     if ($AllApkFiles.Count -eq 0) {
       throw "Build completed without producing APKs in $OutputPath."
     }
@@ -435,4 +457,8 @@ if ($Global:FailedApps.Count -gt 0 -or $null -ne $Global:CollectionFailure) {
 }
 
 Write-Host "  $Global:Built app(s) built successfully!" -ForegroundColor Green
+if ($Publish) {
+  if ($Global:Built -ne $Selected.Count) { throw 'Incomplete selection; publication cancelled.' }
+  Publish-ColibryRelease -Registry $Registry -Selected $Selected -Versions $Versions -Since $RunStarted
+}
 Write-Host '========================================' -ForegroundColor Cyan

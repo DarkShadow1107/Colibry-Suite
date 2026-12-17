@@ -68,6 +68,7 @@ if ($ExpectedAppCount -gt 0 -and $Apps.Count -ne $ExpectedAppCount) {
 $SeenNumbers = @{}
 $SeenDirectories = @{}
 $SeenNames = @{}
+$SeenPackages = @{}
 $InvalidFileNameCharacters = [System.IO.Path]::GetInvalidFileNameChars()
 
 foreach ($App in $Apps) {
@@ -145,6 +146,11 @@ foreach ($App in $Apps) {
     continue
   }
 
+  if ($App.Package -cnotmatch '^com\.colibry\.[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$' -or
+      $SeenPackages.ContainsKey([string]$App.Package)) {
+    Add-ValidationError "Invalid or duplicate package for $DirectoryLabel."
+  } else { $SeenPackages[$App.Package] = $true }
+  try { $null = Get-ColibryRelease $AppPath } catch { Add-ValidationError $_.Exception.Message }
   if ($App.Type -eq 'native') {
     $ProjectPath = Get-ZenithNativeProjectPath -Path $AppPath
     if (-not $ProjectPath) {
@@ -157,16 +163,8 @@ foreach ($App in $Apps) {
       continue
     }
     $Gradle = Get-Content -LiteralPath $GradlePath -Raw
-    $CodeMatch = [regex]::Match($Gradle, 'versionCode\s*=\s*(\d+)')
-    $NameMatch = [regex]::Match($Gradle, 'versionName\s*=\s*"([^"]+)"')
-    $ExpectedParts = $RegistryVersion -split '\+', 2
-    $ExpectedName = $ExpectedParts[0]
-    $ExpectedCode = $ExpectedParts[1]
-    if (-not $CodeMatch.Success -or $CodeMatch.Groups[1].Value -ne $ExpectedCode) {
-      Add-ValidationError "VersionCode mismatch in $GradlePath`: expected $ExpectedCode."
-    }
-    if (-not $NameMatch.Success -or $NameMatch.Groups[1].Value -ne $ExpectedName) {
-      Add-ValidationError "VersionName mismatch in $GradlePath`: expected $ExpectedName."
+    if ($Gradle -notmatch 'gradleProperty\("colibryCode"\)' -or $Gradle -notmatch 'gradleProperty\("colibryName"\)') {
+      Add-ValidationError "Missing per-app release version overrides in $GradlePath."
     }
     continue
   }
@@ -181,8 +179,8 @@ foreach ($App in $Apps) {
   $VersionMatches = [regex]::Matches($Pubspec, '(?m)^\s*version:\s*([^\s#]+)')
   if ($VersionMatches.Count -ne 1) {
     Add-ValidationError "Could not find exactly one application version in $DirectoryLabel/pubspec.yaml."
-  } elseif ($VersionMatches[0].Groups[1].Value -ne $RegistryVersion) {
-    Add-ValidationError "Version mismatch in $DirectoryLabel/pubspec.yaml: expected $RegistryVersion, found $($VersionMatches[0].Groups[1].Value)."
+  } elseif ($VersionMatches[0].Groups[1].Value -notmatch '^\d+\.\d+\.\d+\+\d+$') {
+    Add-ValidationError "Invalid fallback version in $DirectoryLabel/pubspec.yaml."
   }
 }
 
@@ -210,4 +208,4 @@ if ($ValidationErrors.Count -gt 0) {
   throw 'Fix the registry before building or collecting release artifacts.'
 }
 
-Write-Host "apps.json validated: $($Apps.Count) apps at version $RegistryVersion; ABIs: $($ArtifactAbis -join ', ')." -ForegroundColor Green
+Write-Host "apps.json validated: $($Apps.Count) apps with individual release versions; ABIs: $($ArtifactAbis -join ', ')." -ForegroundColor Green

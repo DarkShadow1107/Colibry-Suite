@@ -1,0 +1,151 @@
+{
+  "repository": "DarkShadow1107/Colibry-Suite",
+  "signerSha256": "69c7d694eff9af7c9c68a94981fb7967215c05e639bc6f543446d802db2e7f1d",
+  "apps": [
+    {
+      "Num": 1,
+      "Dir": "Colibry Calendar",
+      "Name": "Calendar",
+      "Package": "com.colibry.calendar",
+      "Description": "Browse day, week and month views, manage recurring events and add a calendar widget."
+    },
+    {
+      "Num": 2,
+      "Dir": "Colibry Calculator",
+      "Name": "Calculator",
+      "Package": "com.colibry.calculator",
+      "Description": "Calculate with standard and scientific modes, conversion tools and history."
+    },
+    {
+      "Num": 3,
+      "Dir": "Colibry Clock",
+      "Name": "Clock",
+      "Package": "com.colibry.clock",
+      "Description": "Manage alarms, world clocks, timers and a stopwatch."
+    },
+    {
+      "Num": 4,
+      "Dir": "Colibry Files",
+      "Name": "Files",
+      "Package": "com.colibry.files",
+      "Description": "Browse local and network storage. Recover deleted files from Trash and choose how long to keep them."
+    },
+    {
+      "Num": 5,
+      "Dir": "Colibry Gallery",
+      "Name": "Gallery",
+      "Package": "com.colibry.gallery",
+      "Description": "Browse albums and timelines, edit photos and share media."
+    },
+    {
+      "Num": 6,
+      "Dir": "Colibry Notes",
+      "Name": "Notes",
+      "Package": "com.colibry.notes",
+      "Description": "Organize notes and checklists, search content and export documents."
+    },
+    {
+      "Num": 7,
+      "Dir": "Colibry Player",
+      "Name": "Player",
+      "Package": "com.colibry.player",
+      "Description": "Play audio and video with equalizer controls, subtitles and a sleep timer."
+    },
+    {
+      "Num": 8,
+      "Dir": "Colibry PDF",
+      "Name": "PDF",
+      "Package": "com.colibry.pdf",
+      "Description": "Read PDF documents, save viewing preferences and add signatures."
+    },
+    {
+      "Num": 9,
+      "Dir": "Colibry Weather",
+      "Name": "Weather",
+      "Package": "com.colibry.weather",
+      "Description": "Explore forecasts, maps and weather widgets."
+    },
+    {
+      "Num": 10,
+      "Dir": "Colibry Phone",
+      "Name": "Phone",
+      "Package": "com.colibry.phone",
+      "Description": "Manage calls, contacts, recent activity and in-call controls."
+    },
+    {
+      "Num": 11,
+      "Dir": "Colibry Game Center",
+      "Name": "Game-Center",
+      "Package": "com.colibry.gamecenter",
+      "Description": "Launch the offline game collection and use game shortcuts."
+    },
+    {
+      "Num": 12,
+      "Dir": "Colibry Password Manager",
+      "Name": "Password Manager",
+      "Package": "com.colibry.passwordmanager",
+      "Description": "Keep passwords in a local encrypted vault with backup and security tools."
+    },
+    {
+      "Num": 13,
+      "Dir": "Colibry Desktop",
+      "Name": "Desktop",
+      "Type": "native",
+      "Package": "com.colibry.desktop",
+      "Description": "Use an external display workspace, screen casting and the ARM64 Linux runtime."
+    },
+    {
+      "Num": 14,
+      "Dir": "Colibry Island",
+      "Name": "Island",
+      "Type": "native",
+      "Package": "com.colibry.island",
+      "Description": "Show offline live activities, notifications and media controls with three languages and five themes."
+    },
+    {
+      "Num": 15,
+      "Dir": "Colibry Watch",
+      "Name": "Watch",
+      "Type": "native",
+      "Package": "com.colibry.watch",
+      "Description": "Choose and synchronize watch faces from the phone companion."
+    },
+    {
+      "Num": 16,
+      "Dir": "Colibry Browser",
+      "Name": "Browser",
+      "Package": "com.colibry.browser",
+      "Description": "Browse with a Gecko-based engine, tabs and search suggestions."
+    },
+    {
+      "Num": 17,
+      "Dir": "Colibry Keyboard",
+      "Name": "Keyboard",
+      "Package": "com.colibry.keyboard",
+      "Description": "Type with improved touch handling, local predictions, editing gestures and English or Romanian input."
+    },
+    {
+      "Num": 18,
+      "Dir": "Colibry Files WearOS",
+      "Name": "Files-WearOS",
+      "Type": "native",
+      "Package": "com.colibry.files.wear",
+      "Description": "Manage files on a Wear OS watch, including FTP transfers and APK installation."
+    },
+    {
+      "Num": 19,
+      "Dir": "Colibry Health",
+      "Name": "Health",
+      "Type": "native",
+      "Package": "com.colibry.health",
+      "Description": "Track activity and wellness with optional Health Connect synchronization."
+    },
+    {
+      "Num": 20,
+      "Dir": "Colibry Center",
+      "Name": "Center",
+      "Package": "com.colibry.center",
+      "Description": "Browse the suite, install verified ARM64 APKs and check for updates manually or every 24 hours, including Center itself."
+    }
+  ]
+}

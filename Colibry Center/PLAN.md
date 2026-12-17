@@ -1,6 +1,10 @@
 # Colibry Center — product and implementation plan
 
-**Status: planning only.** This folder contains no application, build files or release artifacts.
+**Status: beta source implemented, awaiting the first signed APK and device verification.**
+This document records the original product roadmap. The active release workflow is
+[RELEASE.md](../RELEASE.md): public `DarkShadow1107/Colibry-Suite`, ARM64 beta
+prereleases, separate per-app versions, and a signed catalog per release. The
+current client targets phones and tablets. Wear OS assets are linked via GitHub.
 
 Center is the Android home for the Colibry Suite. From one screen, a user can find an app, install it from GitHub Releases, update it or open it. Center checks for its own updates through the same process.
 
@@ -8,7 +12,7 @@ Center is the Android home for the Colibry Suite. From one screen, a user can fi
 | --- | --- |
 | Project / Android label | Colibry Center / **Center** |
 | Android application ID | `com.colibry.center` |
-| Build menu | Add as **20** when implemented. Keep apps 1–19 in their current order. |
+| Build menu | **20**; apps 1-19 keep their original order. |
 | Platform | Android phones and tablets. Target Android 8.0+ (API 26), subject to dependency checks. |
 | Interface | Flutter with the suite's `packages/zenith_ui` components and a small native Android integration for packages, installation and background work. |
 | Distribution | One GitHub repository for the suite, with APKs and a signed catalog published as GitHub Release assets. |
@@ -93,4 +97,4 @@ If individual projects eventually need separate maintainers or private source, k
 | 5. Center self-update | An older signed Center updates itself from GitHub, retains settings and resumes cleanly. Cancellation, wrong signer, corrupted APK and process termination are tested. |
 | 6. Release readiness | Test each supported ABI, older and current Android versions, phone/watch separation, denied permissions, low storage and concurrent package changes. Register Center as app 20 and publish the verified bootstrap release. |
 
-**Decisions before development:** confirm the GitHub owner and repository, whether source will be public, who publishes releases, the first available release channel and whether a dedicated Wear OS client is required for the first release.
+**Future work:** dedicated Wear OS client, stable channel, interrupted queue restoration, and tablet split view.

@@ -1,9 +1,58 @@
 # Colibry Suite Release Workflow
 
-`apps.json` is the authoritative registry for the 19 included apps, the
-`0.95.0+95` suite version, and the expected split APK ABIs. Audio and Converter
-are deprecated. Selection numbers are continuous from 1 to 19. Center is a
-[plan](Colibry%20Center/PLAN.md) and has no build or release artifacts.
+**`build_all.ps1` publishes by default** to the public
+[Colibry-Suite releases](https://github.com/DarkShadow1107/Colibry-Suite/releases).
+`apps.json` lists apps 1–20, including Center at 20. Audio and Converter are deprecated.
+
+## Publishing a beta
+
+1. Review the initial `releases/0.95.0+95.md` in each app. For subsequent releases,
+   add a Markdown file in each changed app, for example
+   `Colibry Keyboard/releases/0.95.1+96.md`. Put the user-facing changes in the body.
+   The highest **numeric build** wins. Every selected app must have a higher
+   build than its last published build. Keep previous files. `suiteVersion` and
+   project defaults do not select the release version.
+2. Commit and push your source and notes to `main` before publishing. The release
+   script uploads binaries and a catalog; it does not push source changes.
+3. Use PowerShell 7.2+, Git Credential Manager signed in as the maintainer, or
+   `GH_TOKEN` / `GITHUB_TOKEN` with repository Contents write access. Keep the
+   Android release keystore, its properties and **`signing/catalog.pk8`**
+   backed up privately. The catalog key is a separate RSA private key. Only its
+   public half (`Colibry Center/android/app/src/main/assets/catalog-public.txt`)
+   and the Android certificate fingerprint belong in Git.
+4. Choose one command:
+
+```powershell
+./build_all.ps1 -Selection all -ValidateOnly   # offline preview
+./build_all.ps1 -Selection all                 # first complete public beta
+./build_all.ps1 -Selection '17,20'             # later Keyboard + Center beta
+./build_all.ps1 -Selection 20 -LocalOnly       # signed local build only
+```
+
+The script checks publishing access, keys, and selected build numbers before
+building. It passes the selected version to Flutter or native Gradle. Flutter
+split APKs can add an ABI offset to Android's version code. The catalog records
+both the source build number and the actual APK code; Center compares actual codes.
+
+After **every selected app** builds and collection succeeds, `github_release.ps1`
+creates a draft `beta-N` with combined Markdown notes. It uploads only verified
+ARM64 APKs from this run, including Watch's separate Wear OS companion when selected,
+and `colibry-catalog.json`. It checks GitHub's SHA-256 digests before publishing
+as a prerelease. If upload fails, inspect the draft on GitHub and remove the
+incomplete draft before retrying. Do not publish it manually.
+
+The catalog envelope holds a Base64 UTF-8 payload and an RSA/SHA-256 signature.
+Partial releases reuse the verified entries for unchanged apps. Keep referenced
+releases and assets available. Center discovers `beta-N` via the public releases
+API (GitHub's `/latest` skips prereleases), validates the catalog and checks each
+download against size, hash, package, version and pinned Android signer.
+The phone installer never selects the Wear APK. First install Center from the
+GitHub release page. Automatic checks use WorkManager and may be deferred by Android.
+
+After changes to the registry or icons run `python branding/generate_icons.py`
+to refresh Center's bundled offline library, then `./check_suite.ps1`.
+Use `-LocalOnly` to skip GitHub. `-SkipFedoraRuntime` and `-AllowDebugSigning`
+also disable publication.
 
 ## Toolchain
 
@@ -21,17 +70,17 @@ release script proceeds.
 
 ```powershell
 ./validate_apps.ps1
-./build_all.ps1
+./build_all.ps1 -LocalOnly
 # build_all.ps1 automatically collects the selected ARM64 outputs.
 # To collect already-built, validated artifacts separately:
 ./collect_arm64.ps1
 # To collect every split ABI in the same run:
-./build_all.ps1 -CollectAbis armeabi-v7a,arm64-v8a,x86_64
+./build_all.ps1 -LocalOnly -CollectAbis armeabi-v7a,arm64-v8a,x86_64
 ./collect_arm64.ps1 -Abis armeabi-v7a,arm64-v8a,x86_64
 ```
 
 `build_all.ps1` removes prior per-app release APKs before building, passes the
-registry version to Flutter, requires the exact ABI set, validates APK
+individual release versions to Flutter or Gradle, requires the exact local ABI set, validates APK
 versionName/versionCode with `aapt`, and verifies signatures with `apksigner`.
 `collect_arm64.ps1` rejects missing/stale/invalid source APKs and reports which
 apps failed. It preserves an existing destination when its source fails
@@ -50,7 +99,7 @@ from the vendored `third_party/pr` runtime by default. To build from a
 different verified checkout, pass its directory explicitly:
 
 ```powershell
-./build_all.ps1 -Selection Desktop -FedoraRuntimeCheckout C:\path\to\colibry-pr-pinned
+./build_all.ps1 -LocalOnly -Selection Desktop -FedoraRuntimeCheckout C:\path\to\colibry-pr-pinned
 # or set COLIBRY_PROOT_CHECKOUT in the environment
 ```
 
@@ -77,7 +126,7 @@ collection.
 | Minimum Android | Apps |
 | --- | --- |
 | Android 7.0 (API 24) | Phone, Player, Game Center |
-| Android 8.0 (API 26) | Calendar, Calculator, Clock, Files, Gallery, Notes, PDF, Weather, Password Manager, Island |
+| Android 8.0 (API 26) | Calendar, Calculator, Clock, Files, Gallery, Notes, PDF, Weather, Password Manager, Island, Center, Watch (phone), Health, Browser |
 | Android 14 (API 34) | Desktop |
 
 Android 14 is the minimum for the complete suite. Island's camera-cutout

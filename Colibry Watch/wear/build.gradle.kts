@@ -22,8 +22,11 @@ android {
         // Watch Face Push's library requires 33; the API itself needs Wear OS 6.
         minSdk = 33
         targetSdk = 36
-        versionCode = 95
-        versionName = "0.95.0"
+        if (providers.gradleProperty("colibryArm64").orNull == "true") {
+            ndk { abiFilters.add("arm64-v8a") }
+        }
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
     }
     signingConfigs {
         create("release") {

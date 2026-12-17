@@ -1,15 +1,125 @@
 #requires -Version 7.0
 $Root = Split-Path -Parent $PSScriptRoot
 . (Join-Path $Root 'release_helpers.ps1')
+. (Join-Path $Root 'github_release.ps1')
 $Apps = @((Get-Content -LiteralPath (Join-Path $Root 'apps.json') -Raw | ConvertFrom-Json).apps)
+
+Describe 'Independent beta releases' {
+  It 'chooses the largest numeric code and rejects ambiguous release notes' {
+    $Folder = Join-Path $TestDrive 'releases'
+    New-Item -ItemType Directory -Path $Folder | Out-Null
+    Set-Content "$Folder/0.9.0+99.md" 'Older'
+    Set-Content "$Folder/0.10.0+100.md" 'Newest'
+    (Get-ColibryRelease $TestDrive).Notes | Should Be 'Newest'
+    Set-Content "$Folder/1.0.0+100.md" 'Duplicate'
+    $Failure = ''
+    try { Get-ColibryRelease $TestDrive } catch { $Failure = $_.Exception.Message }
+    $Failure | Should Match 'duplicate Android build number'
+  }
+  It 'rejects a changed payload even when the JSON looks valid' {
+    $Key = [Security.Cryptography.RSA]::Create(2048)
+    try {
+      $Envelope = Protect-ColibryCatalog @{schema=1;channel='Beta';revision=1;apps=@()} $Key | ConvertFrom-Json
+      (Read-ColibryCatalog $Envelope $Key 'beta-1').revision | Should Be 1
+      $Envelope.payload = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes('{"revision":2}'))
+      $Failure = ''
+      try { Read-ColibryCatalog $Envelope $Key 'beta-2' } catch { $Failure = $_.Exception.Message }
+      $Failure | Should Match 'signature verification'
+    } finally { $Key.Dispose() }
+  }
+  It 'replaces only changed packages and rejects downgrades' {
+    $Registry = @{apps=$Apps}
+    $Previous = @{apps=@(
+      @{packageName='com.colibry.keyboard';tag='beta-1';versionCode=2095;build=95}
+      @{packageName='com.colibry.center';tag='beta-1';versionCode=2095;build=95}
+    )}
+    $Entry = @{packageName='com.colibry.center';tag='beta-2';versionCode=2096;build=96}
+    $Merged = @(Merge-ColibryEntries $Registry $Previous @($Entry))
+    $Merged.Count | Should Be 2
+    $Merged[0].tag | Should Be 'beta-1'
+    $Merged[1].versionCode | Should Be 2096
+    $Entry.versionCode = 2094
+    $Failure = ''
+    try { Merge-ColibryEntries $Registry $Previous @($Entry) } catch { $Failure = $_.Exception.Message }
+    $Failure | Should Match 'higher build number'
+  }
+  It 'simulates a full draft, verified uploads, then publication; a bad digest leaves the draft unpublished' {
+    # Isolate all files and functions from the working tree, credentials and GitHub.
+    $Sandbox = Join-Path $TestDrive 'publisher'
+    $Dist = Join-Path $Sandbox 'dist'
+    New-Item -ItemType Directory -Path $Dist -Force | Out-Null
+    Copy-Item (Join-Path $Root 'github_release.ps1') $Sandbox
+    . (Join-Path $Sandbox 'github_release.ps1')
+    $Registry = @{repository='example/fixture'; apps=$Apps}
+    $Versions = @{}
+    foreach ($App in $Apps) {
+      $Versions[$App.Name] = Get-ColibryRelease (Join-Path $Root $App.Dir)
+      Set-Content -LiteralPath "$Dist/Colibry-$($App.Name)-arm64-v8a.apk" -Value $App.Package
+    }
+    $Wear = Join-Path $Sandbox 'Colibry Watch/dist'
+    New-Item -ItemType Directory -Path $Wear -Force | Out-Null
+    Set-Content -LiteralPath "$Wear/Colibry-Watch-wear.apk" -Value 'com.colibry.watch'
+    $Calls = [Collections.Generic.List[string]]::new()
+    $Key = [Security.Cryptography.RSA]::Create(2048)
+    $Pub = $Key.ExportParameters($false)
+    function Get-ColibryGitHubHeaders { @{} }
+    function Get-ColibryCatalogKey { $Key }
+    function Assert-ZenithApkArtifact {}
+    function Get-ZenithApkMetadata($Path) {
+      @{PackageName=(Get-Content -LiteralPath $Path); VersionName='0.95.0'; VersionCode=95
+        WatchRequired=($Path -match '-wear(os)?-'); NativeCode="native-code: 'arm64-v8a'"; MinSdk=26}
+    }
+    function Invoke-RestMethod($Uri,$Headers,$Method,$ContentType,$Body,$InFile) {
+      if (!$Method) { return @() }
+      if ($Method -eq 'Patch') {
+        $Calls.Add('publish')
+        return @{draft=$false;prerelease=$true;tag_name='beta-1'}
+      }
+      if (!$InFile) {
+        $Details = $Body | ConvertFrom-Json
+        if (!$Details.draft -or !$Details.prerelease -or !$Details.body.Contains($Versions['Center'].Notes)) {
+          throw 'Missing draft flag, beta flag or release notes'
+        }
+        $Calls.Add('draft')
+        return @{id=10}
+      }
+      $Name = ($Uri -split 'name=')[-1]
+      $Calls.Add($Name)
+      $Digest = if ($BadDigest) { 'invalid' } else { (Get-FileHash -LiteralPath $InFile).Hash }
+      @{name=$Name;state='uploaded';digest="sha256:$Digest"}
+    }
+    $BadDigest = $false
+    Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) 6>$null
+    $Calls[0] | Should Be 'draft'
+    $Calls.Count | Should Be 24
+    $Calls[-2] | Should Be 'colibry-catalog.json'
+    $Calls[-1] | Should Be 'publish'
+    $Key = [Security.Cryptography.RSA]::Create()
+    $Key.ImportParameters($Pub)
+    $Catalog = Read-ColibryCatalog (Get-Content "$Dist/colibry-catalog.json" -Raw | ConvertFrom-Json) $Key 'beta-1'
+    $Key.Dispose()
+    $Catalog.apps.Count | Should Be 20
+    $Catalog.apps[14].wearCompanion.target | Should Be 'wear'
+    $Catalog.apps[11].asset | Should Be 'Colibry-Password-Manager-arm64-v8a.apk'
+    $Calls.Clear()
+    $Key = [Security.Cryptography.RSA]::Create(2048)
+    $BadDigest = $true
+    $Failure = ''
+    try { Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) 6>$null } catch { $Failure = $_.Exception.Message }
+    $Failure | Should Match 'SHA-256'
+    $Calls.Count | Should Be 2
+    $Calls[0] | Should Be 'draft'
+  }
+}
 
 Describe 'Registry-driven app selection' {
   It 'includes every app without changing existing numeric selections' {
-    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 19
+    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 20
+    @(Resolve-ZenithApps -Apps $Apps -Selection '20')[0].Name | Should Be 'Center'
     @(Resolve-ZenithApps -Apps $Apps -Selection '13')[0].Name | Should Be 'Desktop'
     @(Resolve-ZenithApps -Apps $Apps -Selection 'Weather,Island').Count | Should Be 2
-    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 19
-    foreach ($Name in @('Audio', 'Converter', 'Messages', '20')) {
+    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 20
+    foreach ($Name in @('Audio', 'Converter', 'Messages', '21')) {
       $Rejected = $false
       try { $null = Resolve-ZenithApps -Apps $Apps -Selection $Name -ErrorAction Stop }
       catch { $Rejected = $true }

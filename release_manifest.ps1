@@ -36,7 +36,6 @@ if ($ExpectedAbis.Count -ne 3) {
   throw "The validated registry must define exactly three artifact ABIs; found $($ExpectedAbis.Count)."
 }
 
-$VersionParts = Get-ZenithVersionParts -Version ([string]$Registry.suiteVersion)
 $SigningMode = if ($AllowDebugSigning) { 'debug-diagnostic' } else { 'production' }
 if ($ValidateOnly) {
   $Apps | Select-Object Num, Name, Dir
@@ -117,6 +116,7 @@ $MinimumSdks = @{}
 
 foreach ($App in $Apps) {
   $AppPath = Join-Path $Root ([string]$App.Dir)
+  $VersionParts = Get-ColibryRelease $AppPath
   $DistPath = Join-Path $AppPath 'dist'
   $AppKey = [string]$App.Num
 
@@ -135,6 +135,7 @@ foreach ($App in $Apps) {
 
       $ArtifactBefore = Get-Item -LiteralPath $ArtifactPath -ErrorAction Stop
       $Metadata = Get-ZenithApkMetadata -Path $ArtifactPath
+      if ($Metadata.PackageName -cne $App.Package) { throw "Unexpected package in $ArtifactPath" }
       if ($PackageNames.ContainsKey($AppKey)) {
         if ($PackageNames[$AppKey] -ne $Metadata.PackageName) {
           throw "APK '$ArtifactPath' has packageName $($Metadata.PackageName), expected $($PackageNames[$AppKey]) for all $($App.Name) ABIs."

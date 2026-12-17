@@ -1,12 +1,14 @@
 # Colibry Suite
 
-A collection of premium Android applications built with Flutter, united by a shared design language: **dark, glassmorphic, and neon-accented**.
+A collection of Android applications built with Flutter and native Kotlin, united by a shared design language: **dark, glassmorphic, and neon-accented**.
 
 Colibry Suite reimagines everyday mobile utilities with a cohesive visual identity inspired by Apple's Liquid Glass, Windows 11 Acrylic, and cyberpunk aesthetics.
 
-The current suite contains **19 apps**, including Island, the native Android Colibry Desktop workspace/casting app, Colibry Watch with its Wear OS companion, the Wear OS Files app and Colibry Health. [Colibry Center](Colibry%20Center/PLAN.md) is a proposal for managing the suite from GitHub Releases.
+The suite contains **20 apps**. [Colibry Center](Colibry%20Center/) manages installations, updates and launches, including its own updates. It supports manual and automatic daily checks, with Android confirmation for each installation.
 
-The authoritative release registry is [`apps.json`](./apps.json). It defines the 19 apps, Colibry project folders, shared version `0.95.0+95`, and expected split APK ABIs. See [`RELEASE.md`](./RELEASE.md) for validation, artifact, and signing gates.
+**Install:** Once the first beta is published, download `Colibry-Center-arm64-v8a.apk` from [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) on an ARM64 Android phone or tablet (Android 8 or later). Newer partial releases may only contain apps that changed. Use the most recent release containing Center. Watch-only APKs belong on a Wear OS device.
+
+[`apps.json`](./apps.json) defines the apps, package IDs and build order. Each app has its own `releases/<version>+<build>.md`. See [the release workflow](RELEASE.md) for versioning, signing and publication.
 
 ---
 
@@ -16,6 +18,7 @@ The authoritative release registry is [`apps.json`](./apps.json). It defines the
 |-----|-------------|--------|
 | **Colibry Calculator** | Standard, scientific, converter, and history modes | `Colibry Calculator/` |
 | **Colibry Calendar** | Day/week/month views with events and recurrence | `Colibry Calendar/` |
+| **Colibry Center** | Install, open and update Colibry apps from signed beta catalogs | `Colibry Center/` |
 | **Colibry Browser** | Gecko-based browser with a Safari-style start page | `Colibry Browser/` |
 | **Colibry Clock** | World clock, alarms, stopwatch, and timer | `Colibry Clock/` |
 | **Colibry Files** | File manager with browsing, search, storage analysis, trash and network locations | `Colibry Files/` |
@@ -93,7 +96,7 @@ flutter pub get
 flutter build apk
 ```
 
-Each app is a standalone Flutter project. Navigate into any app folder and build independently. Colibry Watch is a native Gradle project with a phone module, a Wear OS module and a shared renderer; `./build_all.ps1` builds all three and keeps the Wear APK beside the phone splits. For a validated batch release run, use `./build_all.ps1`; it requires the documented private signing hook and never treats stale APKs as current artifacts. Add `-CollectAbis armeabi-v7a,arm64-v8a,x86_64` to collect every split. Desktop builds package the vendored pinned ARM64 Fedora runtime; pass `-FedoraRuntimeCheckout <path>` to use a different checkout, or `-SkipFedoraRuntime` for a diagnostic build. See [`RELEASE.md`](./RELEASE.md).
+`./build_all.ps1` **publishes a public ARM64 beta** after a successful signed full or selected build. Use `-LocalOnly` for local builds or `-ValidateOnly` to preview without building. Contributors without production keys can use `./build_all.ps1 -Selection 20 -LocalOnly -AllowDebugSigning` for diagnostics. See [`RELEASE.md`](./RELEASE.md).
 
 ### Running
 
@@ -169,7 +172,7 @@ Zenith/
   Colibry Game Center/      # Offline arcade hub
   Colibry Gallery/          # Photo/video gallery
   Colibry Keyboard/         # Local-first keyboard
-  Colibry Center/           # Plan only
+  Colibry Center/           # Suite installer and updater
   Colibry Desktop/           # Colibry Desktop: native Android workspace and screen casting
   Colibry Notes/             # Note-taking app
   Colibry Password Manager/ # Encrypted password vault

@@ -1,6 +1,6 @@
 # Colibry Suite
 
-A collection of 19 Android apps: 14 Flutter apps and five native Android projects (Desktop, Island, Watch, Files WearOS and Health). [Colibry Center](Colibry%20Center/PLAN.md) is in planning. Older phase notes below are historical, not current runtime certification.
+A collection of 20 Android apps: 15 Flutter apps and five native Android projects (Desktop, Island, Watch, Files WearOS and Health). [Colibry Center](Colibry%20Center/) is app 20. Older phase notes below are historical, not current runtime certification.
 
 Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate_icons.ps1 -Check` for launcher-source checks. Build and collection tooling reads `apps.json`; Audio and Converter are deprecated. Preview the canonical icon family in `branding/index.html`.
 
@@ -10,6 +10,7 @@ Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate
 
 | App | Package | Status | Key Features |
 |-----|---------|--------|-------------|
+| **Center** | `colibry_center` | Beta | Signed catalog, downloads, installation, daily checks and self-update |
 | **Player** | `zenith_player` | Working | VLC-grade media player, 10-band EQ, gapless, streams, subtitles, ReplayGain |
 | **Weather** | `zenith_weather` | Working | 8 immersive weather scenes, particles, wiper, multi-city, AQI, warnings, map |
 | **Clock** | `zenith_clock` | Working | Alarms (real notifications), world times (DST-correct), timer, stopwatch |
@@ -110,10 +111,10 @@ Dark, glass, neon. Frosted glass surfaces with saturated accent colors and soft 
 ## Build System
 
 ### `build_all.ps1`
-Interactive batch build script. Presents a menu of 15 included apps, including Phone, Game Center, Password Manager and Watch. Supports individual, multiple (comma-separated), or "all" selection. Validates `apps.json`, requires the private production-signing hook, runs `flutter build apk --release --split-per-abi` with the registry version, rejects stale/incomplete/version-mismatched APKs, and copies only verified outputs to each app's `dist/` folder. Native Gradle projects (Desktop, Island, Watch) run `gradlew assembleRelease` instead; Watch also builds its Wear OS module and leaves the Wear APK in `Colibry Watch/dist/Colibry-Watch-wear.apk`.
+Select one or more apps (1–20), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes an ARM64 beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
 
 ### `collect_arm64.ps1`
-Post-build collector. Copies selected apps' verified `arm64-v8a` APKs from local `dist/` to root `dist/` folder with naming: `Zenith-{Name}-arm64-v8a.apk`. Missing or stale sources remove the previous root artifact and return failure.
+Post-build collector. Copies selected apps' verified `arm64-v8a` APKs from local `dist/` to root `dist/` as `Colibry-{Name}-arm64-v8a.apk`. Missing or stale sources fail collection.
 
 ### Output
 APKs are split per ABI as `arm64-v8a`, `armeabi-v7a`, and `x86_64`; unexpected or stale ABI outputs are rejected. Release builds only.
@@ -196,7 +197,7 @@ Zenith/
   Colibry Files/                 File manager
   Colibry Gallery/               Photo gallery
   Colibry Game Center/           11-game offline arcade hub (0.95 Beta)
-  Colibry Center/                Plan only
+  Colibry Center/                Suite installer and updater
   Colibry Notes/                 Rich note-taking
   Colibry Password Manager/      Encrypted local vault (0.95 Beta)
   Colibry PDF/                   PDF reader

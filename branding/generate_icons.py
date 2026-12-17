@@ -334,6 +334,10 @@ def app_outputs(app, icon):
                 yield legacy, png
 
     yield BRANDING / f"generated/{preview_name(app)}.png", original
+    if "Num" in app:
+        yield ROOT / "Colibry Center/assets/icons" / f'{app["Num"]}.png', png_bytes(
+            art.resize((144, 144), Image.Resampling.LANCZOS)
+        )
     # Preserve the existing SVG preview URLs. Using the same pixels keeps the
     # soft shadows and the original Files artwork identical in both previews.
     encoded = base64.b64encode(original).decode("ascii")
@@ -393,6 +397,9 @@ def main():
             output(path, content)
     if not excluded:
         output(BRANDING / "index.html", preview_page(selected))
+        output(ROOT / "Colibry Center/android/app/src/main/assets/suite.json",
+               json.dumps({k: registry[k] for k in ("repository", "signerSha256", "apps")},
+                          ensure_ascii=False, indent=2) + "\n")
     if failures:
         raise SystemExit("Icon derivatives out of date:\n" + "\n".join(failures))
     print(f"{'Checked' if options.check else 'Generated'} icons for {len(selected)} apps; no app builds.")

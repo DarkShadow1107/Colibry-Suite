@@ -19,8 +19,8 @@ android {
         applicationId = "com.colibry.watch.watchfacepush.default"
         minSdk = 33
         targetSdk = 36
-        versionCode = 95
-        versionName = "0.95.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
     }
 
     enableKotlin = false

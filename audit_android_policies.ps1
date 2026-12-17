@@ -5,6 +5,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'release_helpers.ps1')
 $AndroidNamespace = 'http://schemas.android.com/apk/res/android'
 $SensitiveApps = @('Password Manager', 'Keyboard')
 

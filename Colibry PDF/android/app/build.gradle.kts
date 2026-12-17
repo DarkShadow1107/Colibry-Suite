@@ -32,8 +32,8 @@ android {
         applicationId = "com.colibry.pdf"
         minSdk = 26
         targetSdk = 36
-        versionCode = 95
-        versionName = "0.95.0"
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
         multiDexEnabled = true
     }
 

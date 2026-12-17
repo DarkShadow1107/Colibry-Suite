@@ -1,0 +1,6 @@
+<resources>
+    <style name="CenterTheme" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0F071D</item>
+        <item name="android:navigationBarColor">#0F071D</item>
+    </style>
+</resources>
