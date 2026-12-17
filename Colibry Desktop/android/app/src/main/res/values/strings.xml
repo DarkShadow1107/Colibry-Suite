@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Desktop</string>
+    <string name="mirror_notification_channel">Mirroring</string>
+    <string name="mirror_notification_title">Mirroring active</string>
+    <string name="mirror_notification_paused">Paused - showing clock</string>
+    <string name="mirror_pause">Pause</string>
+    <string name="mirror_resume">Resume</string>
+    <string name="mirror_stop">Stop</string>
+</resources>

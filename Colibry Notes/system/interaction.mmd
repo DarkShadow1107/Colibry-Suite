@@ -1,0 +1,51 @@
+sequenceDiagram
+    actor User
+    participant HS as HomeScreen
+    participant NP as NotesProvider
+    participant NS as NotesService
+    participant SS as SettingsService
+    participant ES as EditorScreen
+
+    Note over User, ES: Create & auto-save note flow
+
+    User->>HS: Tap FAB (+)
+    HS->>ES: Navigator.push(EditorScreen, no noteId)
+
+    ES->>ES: _note = Note(folderId: currentFolder)
+    ES->>ES: _startAutoSave() → Timer every 5s
+
+    User->>ES: Type title in _titleController
+    User->>ES: Type content in _contentController
+    ES->>ES: _saved = false (on text change)
+
+    Note over ES: Timer fires after 5s of inactivity
+    ES->>ES: _save()
+    ES->>NP: createNote(_note)
+    NP->>NS: saveNotes(allNotes)
+    NS->>SS: prefs.setString(notesJson)
+    SS-->>NS: saved
+    NS-->>NP: done
+    NP-->>ES: notifyListeners()
+    ES->>ES: _isNew = false, _saved = true
+
+    User->>ES: Add checklist item text
+    ES->>NP: addChecklistItem(noteId, text)
+    NP->>NS: saveNotes(allNotes)
+    NS-->>NP: done
+    NP-->>ES: notifyListeners()
+
+    User->>ES: Tap checklist checkbox
+    ES->>NP: toggleChecklistItem(noteId, itemId)
+    NP->>NS: saveNotes(allNotes)
+    NP-->>ES: notifyListeners()
+
+    User->>ES: Change note color
+    ES->>ES: Update _note.color
+    ES->>NP: updateNote(_note)
+    NP->>NS: saveNotes(allNotes)
+
+    User->>ES: Press back
+    ES->>ES: dispose() → _save() first
+    ES-->>HS: pop
+    HS->>NP: (reads updated note list)
+    NP-->>HS: notifyListeners()

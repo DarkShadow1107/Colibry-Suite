@@ -1,0 +1,44 @@
+flowchart TD
+    A["User opens app"] --> B["main() → runApp(ZenithGalleryApp)"]
+    B --> C["MultiProvider creates<br/>ThemeSettings + GalleryProvider"]
+    C --> D["GalleryHome.initState()<br/>addPostFrameCallback → _init()"]
+
+    D --> E["ThemeSettings.load()"]
+    D --> F["GalleryProvider.loadSettings()<br/>(viewMode, gridSize, sortOrder, favorites)"]
+
+    F --> G["GalleryProvider.loadMedia()"]
+    G --> H{"Permission granted?"}
+
+    H -->|"No"| I["Show permission screen<br/>→ User taps Grant Permission"]
+    I --> J["MediaService.requestPermissions()<br/>via photo_manager plugin"]
+    J --> H
+
+    H -->|"Yes"| K["MediaService.getAllMedia()<br/>→ PhotoManager.getAssetPathList()"]
+    K --> L["Convert AssetEntity list → MediaItem list<br/>(type detection: image/video/gif)"]
+    L --> M["MediaService.getAlbums()<br/>→ PhotoManager asset paths"]
+
+    M --> N["GalleryProvider stores<br/>allMedia + albums"]
+
+    N --> O["HomeScreen renders<br/>grid of MediaGridItem widgets"]
+
+    O --> P{"User action?"}
+
+    P -->|"Tap media"| Q["Open ViewerScreen<br/>→ PageView with swipe"]
+    Q --> R["View full-resolution image<br/>or play video"]
+    R --> S["Bottom bar actions:<br/>Favorite / Share / Info / Edit / Delete"]
+
+    P -->|"Filter type"| T["setFilterType('images'/'videos'/'gifs')"]
+    T --> U["filteredMedia getter applies filter"]
+    U --> O
+
+    P -->|"Search"| V["search() → filter by name/path"]
+    V --> U
+
+    P -->|"Switch album chip"| W["setAlbum('photos'/'videos'/'favorites')"]
+    W --> O
+
+    P -->|"Toggle view mode"| X["setViewMode(grid/timeline)"]
+    X -->|"timeline"| Y["TimelineScreen<br/>(media grouped by date)"]
+    X -->|"grid"| O
+
+    P -->|"Edit photo"| Z["EditScreen<br/>→ apply filters / adjust colors"]

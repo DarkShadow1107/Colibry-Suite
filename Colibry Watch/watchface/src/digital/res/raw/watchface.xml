@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL"/>
+  <Scene backgroundColor="#ff0a0812">
+    <Variant mode="AMBIENT" target="backgroundColor" value="#ff000000"/>
+    <DigitalClock x="75" y="145" width="300" height="160" pivotX="0.5" pivotY="0.5">
+      <TimeText x="0" y="0" width="300" height="160" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+        <Font family="SYNC_TO_DEVICE" size="118" weight="NORMAL" slant="NORMAL" color="#ffffffff"/>
+      </TimeText>
+    </DigitalClock>
+    <PartDraw x="145" y="310" width="160" height="5" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="160" height="5" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#ff00ffe0"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartText x="125" y="336" width="200" height="24" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <Text align="CENTER" ellipsis="FALSE">
+        <Font family="SYNC_TO_DEVICE" size="16" weight="BOLD" slant="NORMAL" color="#99ffffff">COLIBRY</Font>
+      </Text>
+    </PartText>
+    <PartDraw x="361" y="116" width="8" height="8" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="8" height="8" cornerRadiusX="4" cornerRadiusY="4">
+        <Fill color="#ffff2e93"/>
+      </RoundRectangle>
+    </PartDraw>
+  </Scene>
+</WatchFace>

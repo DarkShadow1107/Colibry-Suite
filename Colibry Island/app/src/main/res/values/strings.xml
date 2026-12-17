@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Island</string>
+    <string name="a11y_label" translatable="false">@string/app_name</string>
+    <string name="tile_label" translatable="false">@string/app_name</string>
+    <string name="a11y_desc">Shows music, timers, calls, notifications and system events in a capsule by the camera. The service checks the foreground app to manage visibility. It reads navigation directions, clock timers and payment details from supported screens. Optional features detect the notification shade and find scrollable elements for the scroll-to-top gesture. All processing stays on your device.</string>
+</resources>

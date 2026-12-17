@@ -1,0 +1,172 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#1A0A2E"/>
+      <stop offset="65%" stop-color="#0F071D"/>
+      <stop offset="100%" stop-color="#05030A"/>
+    </radialGradient>
+    <linearGradient id="sunBody" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFF8DC"/>
+      <stop offset="30%" stop-color="#FFD700"/>
+      <stop offset="65%" stop-color="#FF8C00"/>
+      <stop offset="100%" stop-color="#FF5500"/>
+    </linearGradient>
+    <linearGradient id="cloudBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F5FBFF"/>
+      <stop offset="55%" stop-color="#C9E4F2"/>
+      <stop offset="100%" stop-color="#7BA8C2"/>
+    </linearGradient>
+    <linearGradient id="cloudShade" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="60%" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.30"/>
+    </linearGradient>
+    <linearGradient id="cloudTopGloss" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/>
+      <stop offset="35%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="rainLine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#00FFE0" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#0088A0" stop-opacity="1"/>
+    </linearGradient>
+    <radialGradient id="rainGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#00FFE0" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#00FFE0" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glowSun" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="9" result="b1"/>
+      <feGaussianBlur stdDeviation="3" result="b2"/>
+      <feMerge><feMergeNode in="b1"/><feMergeNode in="b2"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowCyan" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2.5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="cloudShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity="0.5"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
+
+  <!-- === SUN === -->
+  <circle cx="160" cy="180" r="115" fill="#FF8C00" fill-opacity="0.05" filter="url(#glowSun)"/>
+
+  <g stroke="#FFA500" stroke-linecap="round" opacity="0.55">
+    <line x1="160" y1="62" x2="160" y2="42" stroke-width="6"/>
+    <line x1="42" y1="180" x2="22" y2="180" stroke-width="6"/>
+    <line x1="278" y1="180" x2="298" y2="180" stroke-width="6"/>
+    <line x1="160" y1="298" x2="160" y2="318" stroke-width="6"/>
+    <line x1="80" y1="100" x2="65" y2="85" stroke-width="6"/>
+    <line x1="240" y1="260" x2="255" y2="275" stroke-width="6"/>
+    <line x1="240" y1="100" x2="255" y2="85" stroke-width="6"/>
+    <line x1="80" y1="260" x2="65" y2="275" stroke-width="6"/>
+  </g>
+
+  <g stroke="#FFB347" stroke-linecap="round" opacity="0.35">
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(22.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(67.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(112.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(157.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(202.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(247.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(292.5 160 180)"/>
+    <line x1="160" y1="78" x2="160" y2="65" stroke-width="3.5" transform="rotate(337.5 160 180)"/>
+  </g>
+
+  <circle cx="160" cy="180" r="62" fill="url(#sunBody)" filter="url(#glowSun)"/>
+  <circle cx="160" cy="180" r="44" fill="#FFD700"/>
+  <ellipse cx="148" cy="168" rx="24" ry="18" fill="#ffffff" fill-opacity="0.4"/>
+
+  <!-- === CLOUD (sculpted, 100% opacity) === -->
+  <!-- Base shadow -->
+  <g filter="url(#cloudShadow)" opacity="1">
+    <!-- Single unified cloud silhouette -->
+    <path d="
+      M 230 320
+      Q 220 320 215 308
+      Q 200 305 198 285
+      Q 198 260 222 256
+      Q 228 228 256 222
+      Q 280 200 312 210
+      Q 332 192 360 200
+      Q 388 198 396 224
+      Q 422 230 422 256
+      Q 436 260 432 282
+      Q 432 305 412 310
+      Q 408 320 392 320
+      Z" fill="url(#cloudBody)"/>
+  </g>
+
+  <!-- Subtle bottom shading -->
+  <path d="
+    M 230 320
+    Q 220 320 215 308
+    Q 200 305 198 285
+    Q 198 260 222 256
+    Q 228 228 256 222
+    Q 280 200 312 210
+    Q 332 192 360 200
+    Q 388 198 396 224
+    Q 422 230 422 256
+    Q 436 260 432 282
+    Q 432 305 412 310
+    Q 408 320 392 320
+    Z" fill="url(#cloudShade)"/>
+
+  <!-- Top gloss highlight -->
+  <path d="
+    M 240 256
+    Q 245 230 268 226
+    Q 285 210 308 218
+    Q 325 204 350 210
+    Q 375 208 384 228
+    Q 380 240 360 240
+    Q 330 240 300 240
+    Q 270 240 240 256 Z" fill="url(#cloudTopGloss)"/>
+
+  <!-- Crisp outline -->
+  <path d="
+    M 230 320
+    Q 220 320 215 308
+    Q 200 305 198 285
+    Q 198 260 222 256
+    Q 228 228 256 222
+    Q 280 200 312 210
+    Q 332 192 360 200
+    Q 388 198 396 224
+    Q 422 230 422 256
+    Q 436 260 432 282
+    Q 432 305 412 310
+    Q 408 320 392 320
+    Z" fill="none" stroke="#ffffff" stroke-opacity="0.65" stroke-width="2"/>
+
+  <!-- === RAIN (5 sculpted drops with full gradient + glow) === -->
+  <!-- Halo backings -->
+  <ellipse cx="266" cy="356" rx="14" ry="18" fill="url(#rainGlow)"/>
+  <ellipse cx="306" cy="360" rx="14" ry="18" fill="url(#rainGlow)"/>
+  <ellipse cx="346" cy="358" rx="14" ry="18" fill="url(#rainGlow)"/>
+  <ellipse cx="386" cy="354" rx="14" ry="18" fill="url(#rainGlow)"/>
+
+  <!-- Drop shafts -->
+  <g stroke-linecap="round" stroke-width="5" filter="url(#glowCyan)">
+    <line x1="266" y1="334" x2="262" y2="378" stroke="url(#rainLine)"/>
+    <line x1="306" y1="338" x2="302" y2="382" stroke="url(#rainLine)"/>
+    <line x1="346" y1="336" x2="342" y2="380" stroke="url(#rainLine)"/>
+    <line x1="386" y1="332" x2="382" y2="376" stroke="url(#rainLine)"/>
+  </g>
+
+  <!-- Highlight stripe on each drop -->
+  <g stroke="#ffffff" stroke-linecap="round" stroke-width="1.5" opacity="0.55">
+    <line x1="262" y1="338" x2="261" y2="346"/>
+    <line x1="302" y1="342" x2="301" y2="350"/>
+    <line x1="342" y1="340" x2="341" y2="348"/>
+    <line x1="382" y1="336" x2="381" y2="344"/>
+  </g>
+
+  <!-- Tiny droplet tip balls -->
+  <circle cx="262" cy="380" r="3" fill="#00FFE0" filter="url(#glowCyan)"/>
+  <circle cx="302" cy="384" r="3" fill="#00FFE0" filter="url(#glowCyan)"/>
+  <circle cx="342" cy="382" r="3" fill="#00FFE0" filter="url(#glowCyan)"/>
+  <circle cx="382" cy="378" r="3" fill="#00FFE0" filter="url(#glowCyan)"/>
+</svg>

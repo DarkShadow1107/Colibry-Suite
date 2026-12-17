@@ -1,0 +1,85 @@
+---
+title: Zenith Audio - How It Works (System-Wide DSP Equalizer)
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TD
+  Start(["User opens app"]) --> Init
+
+  subgraph Init["Startup Sequence"]
+    direction TB
+    WFE["WidgetsFlutterBinding.ensureInitialized()"]
+    MP["MultiProvider creates\nChangeNotifierProvider<AudioController>"]
+    AC["AudioController() constructor"]
+    IBA["_initBandArrays()\n5-30 bands, log-spaced freqs"]
+    RP["_rebuildPresets()\nInterpolate 10→N bands"]
+    IB["_initBindings()\nLoad native FFI library"]
+    IP["_initPrefs()\nSharedPreferences"]
+    IAE["_initAndroidEffects()\nEqualizer + Visualizer via MethodChannel"]
+    SP["_startPolling()\nSystem volume + media info polling"]
+
+    WFE --> MP --> AC
+    AC --> IBA --> RP
+    AC --> IB
+    AC --> IP
+    AC --> IAE --> SP
+  end
+
+  Init --> MainUI
+
+  subgraph MainUI["Main UI Loop"]
+    HS["HomeScreen\nResponsive Layout"]
+    UI_UPDATE["Widget rebuilds via\ncontext.watch<AudioController>()"]
+
+    subgraph EQ_Interaction["User adjusts EQ band"]
+      EQS["EqSlider\n-12dB to +12dB"]
+      SG["setBandGain(index, gain)"]
+      THROTTLE["_setBandGainThrottled()\n16ms throttle"]
+      UPDATE_RAW["_updateBandGainRaw()"]
+      FFI_NATIVE["FFI: setEqBandGain(band, gain)"]
+      CH_EQ["MethodChannel:\nsetEqBandGain"]
+      SAVE["_saveSettingsToPrefs()"]
+      NOTIFY["notifyListeners() → UI redraw"]
+    end
+
+    subgraph Preset_Flow["User applies preset"]
+      PS["_PresetSelectorWidget"]
+      AP["applyPreset(name)"]
+      LOAD_GAINS["Copy gains from _currentPresets"]
+      BATCH_UPDATE["For each band:\n_updateBandGainRaw()"]
+      NOTIFY_P["notifyListeners()"]
+    end
+
+    subgraph DSP_Effects["DSP Effects sliders"]
+      BB["Bass Boost"]
+      VIRT["Surround (Virtualizer)"]
+      LOUD["Loudness"]
+      CLAR["Clarity"]
+      DYN["Dynamic Boost"]
+      AMB["Ambiance"]
+      DSP_UPDATE["Each calls setter → FFI + MethodChannel + Prefs"]
+    end
+
+    subgraph Spectrum["Spectrum Analyzer"]
+      toggle["setSpectrumEnabled()"]
+      timer["_startFftPolling()\n32ms interval"]
+      channel_call["MethodChannel.getEqBandLevels"]
+      update_data["Update _eqFftData"]
+      VIZ_RENDER["VisualizerMock\nCustomPainter wave"]
+    end
+  end
+
+  FFI_NATIVE -->|"set_eq_band_gain()"| NATIVE["Native C Library\nApplies DSP processing"]
+  CH_EQ -->|"Android AudioEffect"| ANDROID_SYS["Android System Audio\nEqualizer + Visualizer APIs"]
+
+  SP -->|"Every 1s poll"| SYS_VOL["getSystemVolume"]
+  SP -->|"Every 1s poll"| SYS_INFO["getSystemMediaInfo\n→ detectedTitle/detectedArtist"]
+
+  DISPOSE(["App exits"]) --> DESTROY["AudioController.dispose()\nCancel timers\nDispose native engine"]

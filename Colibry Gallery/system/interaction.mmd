@@ -1,0 +1,51 @@
+sequenceDiagram
+    actor User
+    participant HS as HomeScreen
+    participant GP as GalleryProvider
+    participant MS as MediaService
+    participant PM as PhotoManager
+    participant VS as ViewerScreen
+    participant ES as EditScreen
+
+    Note over User, ES: Full media viewing & editing flow
+
+    User->>HS: App launches
+    HS->>GP: loadMedia()
+    GP->>MS: requestPermissions()
+    MS->>PM: PhotoManager.requestPermissionExtend()
+    PM-->>MS: PermissionState (authorized/limited)
+    MS-->>GP: true
+    GP->>MS: getAllMedia()
+    MS->>PM: getAssetPathList(type: common, onlyAll: true)
+    PM-->>MS: AssetEntity list
+    MS->>MS: _convertAssets() → MediaItem[]
+    MS-->>GP: media list
+    GP->>MS: getAlbums()
+    MS->>PM: getAssetPathList(hasAll: true)
+    PM-->>MS: album paths
+    MS-->>GP: album list
+    GP-->>HS: loading=false, notifyListeners()
+
+    HS->>HS: Render media grid
+
+    User->>HS: Tap media thumbnail
+    HS->>GP: (read filteredMedia)
+    HS->>VS: Navigator.push(ViewerScreen, mediaList, initialIndex)
+
+    VS->>PM: AssetEntity.fromId(media.id)
+    PM-->>VS: AssetEntity
+    VS->>VS: Display image via AssetEntityImage<br/>or VideoPlayerWidget
+
+    User->>VS: Tap favorite icon
+    VS->>GP: toggleFavorite(media.id)
+    GP->>MS: (persist to SharedPreferences)
+    GP-->>VS: notifyListeners()
+
+    User->>VS: Tap Edit button
+    VS->>ES: Navigator.push(EditScreen, media)
+    ES->>PM: AssetEntity.fromId(media.id)
+    PM-->>ES: AssetEntity
+    User->>ES: Apply filter / adjust sliders
+    ES-->>ES: (local state only, no save)
+    User->>ES: Back button
+    ES-->>VS: pop

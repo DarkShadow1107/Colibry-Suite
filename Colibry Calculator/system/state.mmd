@@ -1,0 +1,76 @@
+---
+title: Zenith Calculator - CalculatorProvider State Machine
+---
+%%{
+  init: {
+    "state": {
+      "defaultTextColor": "#ffffff"
+    }
+  }
+}%%
+
+stateDiagram-v2
+    [*] --> StandardMode
+
+    state StandardMode {
+      [*] --> Inputting
+      Inputting --> Inputting: inputNumber/digit
+      Inputting --> Inputting: inputOperator
+      Inputting --> Inputting: inputDecimal
+      Inputting --> Inputting: backspace
+      Inputting --> Inputting: percentage
+      Inputting --> JustEvaluated: evaluate()
+      JustEvaluated --> Inputting: inputNumber\n(clears expression)
+      JustEvaluated --> Inputting: backspace\n(clears to 0)
+      Inputting --> Cleared: clear()
+      Cleared --> Inputting: any input
+    }
+
+    StandardMode --> ScientificMode: setMode(scientific)
+    StandardMode --> ConverterMode: setMode(converter)
+
+    state ScientificMode {
+      [*] --> SciInputting
+      SciInputting --> SciInputting: inputFunction(sin/cos/etc)
+      SciInputting --> SciInputting: inputConstant(π/e)
+      SciInputting --> SciInputting: inputParenthesis
+      SciInputting --> SciInputting: inputFactorial
+      SciInputting --> SciJustEvaluated: evaluate()
+      SciJustEvaluated --> SciInputting: any input
+    }
+
+    ScientificMode --> StandardMode: setMode(standard)
+    ScientificMode --> ConverterMode: setMode(converter)
+
+    state ConverterMode {
+      [*] --> CategorySelecting
+      CategorySelecting --> UnitSelecting: setConverterCategory()
+      UnitSelecting --> UnitSelecting: setConverterFromUnit()
+      UnitSelecting --> UnitSelecting: setConverterToUnit()
+      UnitSelecting --> ValueInputting: appendConverterDigit()
+      ValueInputting --> UnitSelecting: swapConverterUnits()
+      ValueSelecting --> Converting: _performConversion()
+      Converting --> Converting: auto-recalculates
+      Converting --> UnitSelecting
+    }
+
+    ConverterMode --> StandardMode: setMode(standard)
+    ConverterMode --> ScientificMode: setMode(scientific)
+
+    state History {
+      [*] --> NoHistory
+      NoHistory --> HasHistory: evaluate()
+      HasHistory --> HasHistory: evaluate() (max 100)
+      HasHistory --> NoHistory: clearHistory()
+      HasHistory --> Inputting: useHistoryResult(idx)
+    end
+
+    state Memory {
+      [*] --> MemoryEmpty: memoryClear()
+      MemoryEmpty --> MemoryPopulated: memoryAdd()
+      MemoryEmpty --> MemoryPopulated: memorySubtract()
+      MemoryPopulated --> MemoryPopulated: memoryAdd()
+      MemoryPopulated --> MemoryPopulated: memorySubtract()
+      MemoryPopulated --> Inputting: memoryRecall()
+      MemoryPopulated --> MemoryEmpty: memoryClear()
+    end

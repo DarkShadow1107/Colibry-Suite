@@ -1,0 +1,40 @@
+graph LR
+  User((User))
+  RestrictionAdmin((Parent/Admin))
+
+  subgraph Browser
+    Browse[Browse]
+    Search[Search]
+    Bookmark[Bookmark]
+    History[History]
+    Download[Download]
+    Reader[Reader Mode]
+    Find[Find in Page]
+    Print[Print]
+    Share[Share]
+    Settings[Settings]
+    Restrictions[Restrictions]
+    Permissions[Site Permissions]
+    Tabs[Tab Management]
+    Incognito[Incognito]
+    QR[QR Scan]
+  end
+
+  User --> Browse
+  User --> Search
+  User --> Bookmark
+  User --> History
+  User --> Download
+  User --> Reader
+  User --> Find
+  User --> Print
+  User --> Share
+  User --> Settings
+  User --> Restrictions
+  User --> Permissions
+  User --> Tabs
+  User --> Incognito
+  User --> QR
+
+  RestrictionAdmin --> Restrictions
+  Restrictions --> Browse

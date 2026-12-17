@@ -1,0 +1,63 @@
+---
+title: Zenith Calculator - User Evaluates Expression (Sequence)
+---
+%%{
+  init: {
+    "sequence": {
+      "showSequenceNumbers": true
+    }
+  }
+}%%
+
+sequenceDiagram
+  actor User as User
+  participant UI as HomeScreen / NumberDisplay
+  participant CP as CalculatorProvider
+  participant SS as SettingsService
+
+  User->>UI: Tap "1"
+  UI->>CP: inputNumber("1")
+  CP->>CP: _expression += "1"
+  CP->>UI: notifyListeners()
+  UI-->>User: Display shows "1"
+
+  User->>UI: Tap "+"
+  UI->>CP: inputOperator("+")
+  CP->>CP: _justEvaluated ? _expression = result + op
+  CP->>UI: notifyListeners()
+  UI-->>User: Display shows "1+"
+
+  User->>UI: Tap "2"
+  UI->>CP: inputNumber("2")
+  CP->>CP: _expression += "2"
+  CP->>UI: notifyListeners()
+
+  User->>UI: Tap "="
+  UI->>CP: evaluate()
+  activate CP
+
+  CP->>CP: Preprocess: ×→*, ÷→/
+  CP->>CP: _tokenize("1+2")
+  Note over CP: Tokens: [1, +, 2]
+  CP->>CP: _shuntingYard(tokens)
+  Note over CP: Infix → Postfix: [1, 2, +]
+  CP->>CP: _evaluatePostfix(postfix)
+  Note over CP: Stack: push 1, push 2, pop 2 & 1, add → 3
+  CP->>CP: _formatNumber(3.0)
+  Note over CP: 3.0 → "3"
+  CP->>CP: _history.insert(0, CalcHistoryEntry{1+2, 3})
+  CP->>CP: _justEvaluated = true
+  CP->>UI: notifyListeners()
+  deactivate CP
+
+  UI-->>User: Display result "3"
+
+  User->>UI: Tap history icon
+  UI->>CP: HistoryPanel.show()
+  CP-->>UI: Display history list
+
+  User->>UI: Tap on history entry "1+2 = 3"
+  UI->>CP: useHistoryResult(0)
+  CP->>CP: _expression = "3"
+  CP->>UI: notifyListeners()
+  UI-->>User: Expression shows "3"

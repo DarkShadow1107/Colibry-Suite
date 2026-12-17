@@ -1,0 +1,35 @@
+sequenceDiagram
+  actor User
+  participant BS as BrowserScreen
+  participant TC as TabsController
+  participant WV as WebView
+  participant SC as SettingsController
+  participant RC as RestrictionsController
+  participant SPC as SitePermissions
+  participant HC as HistoryController
+  participant TS as TopSitesController
+  participant ST as Storage
+
+  User->>BS: Type URL or query
+  BS->>SC: Get search engine
+  BS->>RC: Evaluate URL
+  alt Blocked
+    RC-->>BS: block
+    BS-->>User: Show blocked screen
+  else Allowed
+    BS->>TC: Update tab URL
+    TC->>ST: Persist tab
+    BS->>WV: Load URL
+    WV-->>BS: onLoadStart / onLoadStop
+    BS->>HC: Record visit (non-incognito)
+    BS->>TS: Add to top sites
+    WV-->>BS: onPermissionRequest
+    BS->>SPC: Lookup decision
+    alt Unknown
+      BS-->>User: Show permission dialog
+      User->>BS: Allow / Block
+      BS->>SPC: Persist decision
+    end
+    BS-->>WV: Grant / deny
+    WV-->>User: Render page
+  end

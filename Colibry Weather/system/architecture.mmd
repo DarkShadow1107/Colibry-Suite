@@ -1,0 +1,44 @@
+flowchart TB
+  subgraph UI["UI Layer"]
+    SC["Screens\nHomeScreen\nSettingsSheet"]
+    WD["Widgets\nCurrentWeatherCard | HourlyForecastRow\nDailyForecastTile | WeatherDetailGrid\nAirQualityCard | SunriseSunsetCard\nLocationSearchSheet | CitySelector\nWeatherMapSheet | ThemeSelectorSheet\nGlassContainer | AnimatedGradientBg"]
+  end
+
+  subgraph PR["Providers<br/>(ChangeNotifier)"]
+    WP["WeatherProvider\ncurrentWeather | hourlyForecast\ndailyForecast | savedLocations\nairQualityData | aqiLabel\nweatherState | airQualityState\ntemperatureUnit | windSpeedUnit\npressureUnit\ninitialize() | refreshWeather()\nfetchAirQuality() | switchLocation()\naddLocation() | removeLocation()"]
+    TSP["ThemeSettings\ncurrentThemeType\nZenithThemeColors"]
+  end
+
+  subgraph SV["Services"]
+    OMAS["OpenMeteoApiService\nfetchWeatherData(lat, lon)\nfetchAirQuality(lat, lon)\nsearchCities(query)"]
+    LS["LocationService\nGeolocator + Geocoding\ngetCurrentLocation()"]
+    SS["SettingsService\nSharedPreferences\nsave/load locations\nunits & theme"]
+  end
+
+  subgraph MD["Models"]
+    WD2["WeatherData\ntemperature, feelsLike\nhumidity, windSpeed\npressure, uvIndex\nweatherCode, description\nfromJson()"]
+    HF["HourlyForecast\ntime, temperature\nprecipitationProbability\nweatherCode\nfromJson()"]
+    DF["DailyForecast\ndate, maxTemp, minTemp\nprecipitationProbability\nweatherCode, sunrise, sunset\nuvIndexMax, windSpeedMax"]
+    LD["LocationData\nname, country, admin1\nlatitude, longitude\nfromGeoJson()"]
+  end
+
+  subgraph TH["Theme"]
+    CL["colors.dart\nGlassColors\nZenithThemeColors"]
+    TX["text_styles.dart"]
+  end
+
+  WP --> WD2
+  WP --> HF
+  WP --> DF
+  WP --> LD
+  WP --> OMAS
+  WP --> LS
+  WP --> SS
+  TSP --> TH
+  TSP --> SS
+
+  SC --> WD
+  SC --> PR
+  WD --> PR
+  PR --> SV
+  PR --> MD

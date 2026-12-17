@@ -1,0 +1,53 @@
+flowchart TD
+  START(["User opens Zenith Clock"])
+  START --> SHELL["MainShell with 5 tabs<br/>BottomNavClock"]
+
+  SHELL --> TAB{"Select tab"}
+
+  TAB -->|"Clock (home)"| CLOCK["HomeScreen"]
+  CLOCK --> CLK_TICK["ClockProvider.update()<br/>every 1 second"]
+  CLK_TICK --> CLK_DISP["Display:<br/>AnalogClockWidget<br/>+ DigitalClockDisplay<br/>+ timezone offset"]
+
+  TAB -->|"Alarm"| ALARM["AlarmScreen"]
+  ALARM --> ALIST["Show sorted alarms<br/>(next alarm highlighted)"]
+  ALIST --> A_ACT{"Action"}
+  A_ACT -->|"Add +"| A_PICK["TimePickerWheel<br/>select hour/minute"]
+  A_PICK --> A_DETAIL["Set label, repeat days<br/>snooze duration"]
+  A_DETAIL --> A_SAVE["AlarmProvider.addAlarm()"]
+  A_SAVE --> A_STORE["SettingsService.saveAlarms()"]
+  A_ACT -->|"Toggle"| A_TOGGLE["AlarmProvider.toggleAlarm(id)"]
+  A_ACT -->|"Delete"| A_DEL["AlarmProvider.removeAlarm(id)"]
+  A_TOGGLE --> A_STORE
+  A_DEL --> A_STORE
+
+  TAB -->|"Stopwatch"| STOPW["StopwatchScreen"]
+  STOPW --> SW_IDLE["State: idle<br/>00:00.00"]
+  SW_IDLE --> SW_START{"User taps Start"}
+  SW_START -->|Yes| SW_RUN["State: running<br/>elapsed increases"]
+  SW_RUN --> SW_LAP{"User taps Lap?"}
+  SW_LAP -->|Yes| SW_RECORD["Record LapTime<br/>lapNumber, lapDuration<br/>cumulativeTime"]
+  SW_RECORD --> SW_RUN
+  SW_RUN --> SW_STOP{"User taps Stop?"}
+  SW_STOP -->|Yes| SW_PAUSED["State: stopped<br/>elapsed frozen"]
+  SW_PAUSED --> SW_RESUME{"Tap Start?"}
+  SW_RESUME -->|Yes| SW_RUN
+  SW_PAUSED --> SW_RESET{"Tap Reset?"}
+  SW_RESET -->|Yes| SW_IDLE
+
+  TAB -->|"Timer"| TIMER["TimerScreen"]
+  TIMER --> T_LIST["Show preset timers<br/>+ custom option"]
+  T_LIST --> T_ADD["TimerProvider.addTimer()"]
+  T_ADD --> T_DISP["Show timer card<br/>with progress circle"]
+  T_DISP --> T_ACT{"Action"}
+  T_ACT -->|"Start"| T_RUN["State: running<br/>tick() decrements<br/>remainingSeconds"]
+  T_RUN --> T_PAUSE{"Pause?"}
+  T_PAUSE -->|Yes| T_PAUSED["State: paused"]
+  T_PAUSED --> T_RESUME{"Resume?"}
+  T_RESUME --> T_RUN
+  T_RUN --> T_DONE["remainingSeconds == 0<br/>isCompleted = true"]
+  T_DONE --> T_RESET["RESET -> back to full"]
+  T_ACT -->|"Reset"| T_RESET
+  T_ACT -->|"Delete"| T_DEL["TimerProvider.removeTimer()"]
+
+  TAB -->|"World Clock"| WORLD["WorldClockScreen"]
+  WORLD --> W_LIST["Show preset WorldCity list<br/>with local time + daytime icon"]

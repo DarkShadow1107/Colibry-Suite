@@ -1,0 +1,48 @@
+name: zenith_notes
+description: "Colibry Notes - a glassmorphic note-taking app with rich text, folders, checklists, and search."
+publish_to: 'none'
+
+version: 0.95.0+95
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  google_fonts: ^8.1.0
+  provider: ^6.1.5+1
+  flutter_animate: ^4.5.2
+  lucide_icons: ^0.257.0
+  shared_preferences: ^2.5.5
+  intl: ^0.19.0
+  path_provider: ^2.1.5
+  uuid: ^4.5.1
+  share_plus: ^10.1.4
+  file_picker: ^8.1.7
+  pdf: ^3.11.3
+  printing: ^5.13.4
+  archive: ^4.0.7
+  csv: ^6.0.0
+  html: ^0.15.5
+  flutter_local_notifications: ^18.0.1
+  timezone: ^0.10.0
+  flutter_math_fork: ^0.7.3
+  speech_to_text: ^7.0.0
+  image_picker: ^1.1.2
+  flutter_highlight: ^0.7.0
+  highlight: ^0.7.0
+  permission_handler: ^11.3.1
+  sqflite: ^2.4.1
+  path: ^1.9.0
+  zenith_ui:
+    path: ../packages/zenith_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,69 @@
+flowchart TD
+  START(["User opens Weather"])
+  START --> INIT["WeatherProvider.initialize()"]
+  INIT --> LOAD_SETTINGS["Load from SharedPreferences:<br/>tempUnit, windUnit, pressureUnit<br/>savedLocations, selectedIndex"]
+
+  LOAD_SETTINGS --> LOC_CHECK{"Saved locations?"}
+
+  LOC_CHECK -->|"Empty"| GPS["LocationService.getCurrentLocation()"]
+  GPS --> GPS_RES{"Success?"}
+  GPS_RES -->|"Yes"| ADD_LOC["Add GPS location"]
+  GPS_RES -->|"No / timeout"| DEFAULT["Fallback: London, UK"]
+  DEFAULT --> ADD_LOC
+  LOC_CHECK -->|"Has locations"| GET_CUR["Get currentLocation<br/>from selectedIndex"]
+  GET_CUR --> FETCH
+  ADD_LOC --> FETCH
+
+  FETCH["refreshWeather()"]
+  FETCH --> WEATHER_API["OpenMeteoApiService.fetchWeatherData()<br/>GET api.open-meteo.com/v1/forecast<br/>?current=...&hourly=...&daily=..."]
+  WEATHER_API --> PARSE_W{"Response OK?"}
+
+  PARSE_W -->|"Error"| W_ERROR["weatherState = error<br/>show error message + Retry"]
+  W_ERROR --> RETRY{"User taps Retry?"}
+  RETRY -->|"Yes"| FETCH
+  RETRY -->|"No"| DISPLAY_ERR["Show cloudOff icon"]
+
+  PARSE_W -->|"Success"| PARSE_D["Parse WeatherData,<br/>HourlyForecast[0..47],<br/>DailyForecast[0..6]"]
+  PARSE_D --> AQ_FETCH["fetchAirQuality()"]
+  AQ_FETCH --> AQ_API["OpenMeteoApiService.fetchAirQuality()<br/>GET api.open-meteo.com/v1/air-quality"]
+  AQ_API --> AQ_PARSE{"Response OK?"}
+
+  AQ_PARSE -->|"Success"| AQ_READY["Parse AQI data<br/>european_aqi, pm2_5, etc."]
+  AQ_PARSE -->|"Error"| AQ_HIDE["airQualityState = error<br/>hide AQ card"]
+
+  AQ_READY --> DISPLAY["Build full UI:"]
+
+  DISPLAY --> CWC["CurrentWeatherCard<br/>temperature, feels-like<br/>weather description, icon"]
+  CWC --> HFR["HourlyForecastRow<br/>horizontal scroll<br/>48 hourly entries"]
+  HFR --> DFT["DailyForecastTile<br/>7 day forecast<br/>min/max temps, icons"]
+  DFT --> WDG["WeatherDetailGrid<br/>humidity | wind<br/>pressure | UV<br/>visibility | dew point"]
+  WDG --> AQC["AirQualityCard<br/>AQI level + label<br/>pm2.5, pm10, NO2, etc."]
+  AQC --> SSC["SunriseSunsetCard<br/>sunrise/sunset times<br/>daylight duration"]
+
+  DISPLAY --> USER_ACT{"User action"}
+
+  USER_ACT -->|"Pull down"| FETCH
+  USER_ACT -->|"Tap search bar"| SEARCH_SHEET["LocationSearchSheet"]
+  SEARCH_SHEET --> SEARCH_CITY["Type city name"]
+  SEARCH_CITY --> GEO_API["OpenMeteoApiService.searchCities()"]
+  GEO_API --> SHOW_RESULTS["Show matching cities"]
+  SHOW_RESULTS --> SELECT_CITY["User taps a city"]
+  SELECT_CITY --> ADD_LOC2["WeatherProvider.addLocation()"]
+  ADD_LOC2 --> SAVE_LOCS["SettingsService.saveLocations()"]
+  SAVE_LOCS --> FETCH
+
+  USER_ACT -->|"Tap location nav"| GPS_LOC["Get current GPS location"]
+  GPS_LOC --> ADD_LOC2
+
+  USER_ACT -->|"Tap location switcher"| SWITCH["WeatherProvider.switchLocation()"]
+  SWITCH --> FETCH
+
+  USER_ACT -->|"Settings icon"| SETTINGS["SettingsSheet"]
+  SETTINGS --> CHANGE_UNIT["Change units<br/>(°C/°F, kmh/mph, hPa/inHg)"]
+  CHANGE_UNIT --> SAVE_UNIT["SettingsService saves"]
+  SAVE_UNIT --> UPDATE_DISP["UI updates with new units"]
+
+  USER_ACT -->|"Theme icon"| THEME_SHEET["ThemeSelectorSheet"]
+  THEME_SHEET --> SELECT_THEME["Select theme<br/>(Midnight Aurora / Emerald Abyss<br/>Solar Flare / Cyberpunk Neon / Nothing Phone)"]
+  SELECT_THEME --> APPLY["ThemeSettings.setTheme()"]
+  APPLY --> SAVE_THEME["SettingsService.setThemeIndex()"]

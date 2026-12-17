@@ -1,0 +1,85 @@
+---
+title: Zenith Calculator - Expression Evaluation Pipeline (Activity)
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TD
+  Start(["User builds expression"]) --> GetInput
+
+  subgraph GetInput["Collect Input"]
+    direction TB
+    Digit["User taps digit 0-9"]
+    Operator["User taps operator +,-,×,÷"]
+    Decimal["User taps decimal ."]
+    Function["User taps function sin/cos/tan/log/ln/sqrt"]
+    Constant["User taps π or e"]
+    Paren["User taps ( or )"]
+    Factorial["User taps n!"]
+  end
+
+  Digit --> InputHandling
+  Operator --> InputHandling
+  Decimal --> InputHandling
+  Function --> InputHandling
+  Constant --> InputHandling
+  Paren --> InputHandling
+  Factorial --> InputHandling
+
+  subgraph InputHandling["Input Processing"]
+    direction TB
+    CheckJE{"_justEvaluated?"}
+    Reset["_expression = digit\n_result = '0'\n_justEvaluated = false"]
+    Append["_expression += input"]
+    CheckJE -->|Yes| Reset
+    CheckJE -->|No| Append
+  end
+
+  InputHandling --> UserTapsEquals
+
+  UserTapsEquals(["User taps ="]) --> Evaluate
+
+  subgraph Evaluate["Evaluation Pipeline"]
+    direction TB
+    Preprocess["Preprocess expression\n× → *, ÷ → /\nimplied multiplication\nπ → 3.141..., e → 2.718..."]
+
+    Tokenize["_tokenize()\nRegex-based scanner\nExtracts numbers, operators,\nfunctions, constants,\nparentheses, factorial"]
+
+    ShuntingYard["_shuntingYard()\nShunting-yard algorithm\nInfix to Postfix (RPN)\nHandles unary minus (-)\nOperator precedence:\n  u- (5) > ! (4) > ^ (3)\n  > */ (2) > +- (1)\nAssociativity:\n  ^, u- = right\n  others = left"]
+
+    EvaluatePostfix["_evaluatePostfix()\nStack-based RPN execution\n\nNumber/constant → push\nOperator → pop 2, compute, push\nFunction → pop 1, compute, push\nFactorial → pop 1, compute, push"]
+
+    FormatResult["_formatNumber()\n\nNaN → 'Error'\nInfinity → '∞'\nInteger → no decimal\nFloat → max 12 decimals\nClean trailing zeros"]
+
+    Preprocess --> Tokenize --> ShuntingYard --> EvaluatePostfix --> FormatResult
+  end
+
+  Evaluate --> HandleResult
+
+  subgraph HandleResult["Result Handling"]
+    direction TB
+    Display["Display result on NumberDisplay"]
+    AddToHistory["Insert CalcHistoryEntry to\n_history (max 100)"]
+    SetJustEval["_justEvaluated = true"]
+    PersistHistory["SettingsService.saveHistory()"]
+    Display --> AddToHistory --> SetJustEval --> PersistHistory
+  end
+
+  HandleResult --> UserAction
+
+  subgraph UserAction["Next Action"]
+    direction TB
+    ContinueInput["Tap digit → new expression"]
+    UseResult["Tap operator → chain result\n_expression = result + op"]
+    Clear["Tap C → clear all"]
+    Backspace["Tap ⌫ → clear to 0"]
+    ViewHistory["Tap history icon → review past"]
+    ContinueInput --> GetInput
+    UseResult --> GetInput
+  end

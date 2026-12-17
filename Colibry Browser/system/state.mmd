@@ -1,0 +1,13 @@
+stateDiagram-v2
+  [*] --> Empty
+  Empty --> Loading: newTab(url)
+  Loading --> Active: onLoadStop
+  Loading --> Error: onReceivedError
+  Error --> Loading: reload
+  Active --> Loading: navigate
+  Active --> Suspended: backgrounded
+  Suspended --> Active: foregrounded
+  Active --> Closed: close
+  Suspended --> Closed: close
+  Loading --> Closed: close
+  Closed --> [*]

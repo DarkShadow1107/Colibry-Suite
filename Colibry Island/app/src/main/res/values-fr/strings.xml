@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">Affiche la musique, les minuteurs, les appels, les notifications et les événements système dans une capsule près de la caméra. Le service vérifie quelle application est active pour gérer la visibilité. Il lit les itinéraires, les minuteurs et les détails de paiement sur les écrans compatibles. Les fonctions facultatives détectent le volet des notifications et les zones de défilement pour revenir en haut. Tout est traité sur votre appareil.</string>
+</resources>

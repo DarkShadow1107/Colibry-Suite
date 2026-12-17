@@ -1,0 +1,72 @@
+flowchart TB
+  subgraph Models["Models Layer"]
+    MediaItem["MediaItem<br/>(id, path, type, size,<br/>width, height, duration,<br/>favorite, hidden, albumId)"]
+    MediaType["MediaType enum<br/>(image, video, gif)"]
+    Album["Album<br/>(id, name, coverPath,<br/>mediaCount, isAuto)"]
+  end
+
+  subgraph Providers["Providers Layer (ChangeNotifier)"]
+    GalleryProvider["GalleryProvider<br/>- allMedia, albums, favorites<br/>- viewMode, gridSize, sortOrder<br/>- filterType, searchQuery<br/>- multiSelectMode, selectedMedia<br/>- permissionGranted"]
+    ThemeSettings["ThemeSettings<br/>(shared across Zenith apps)"]
+  end
+
+  subgraph Services["Services Layer"]
+    MediaService["MediaService<br/>- requestPermissions()<br/>- getAllMedia() / getAlbums()<br/>- getMediaByAlbum() / getFavorites()<br/>- deleteMedia() / toggleFavorite()<br/>- searchMedia()"]
+    SettingsService["SettingsService<br/>- SharedPreferences persistence<br/>- view, grid, sort, favorites"]
+  end
+
+  subgraph Screens["UI / Screens"]
+    HomeScreen["HomeScreen<br/>- permission/loading screens<br/>- header, album chips<br/>- search bar, view controls, grid<br/>- bottom nav (Gallery/Albums/<br/>  Timeline/Favorites)"]
+    ViewerScreen["ViewerScreen<br/>- full-screen PageView<br/>- swipe between media<br/>- overlay with actions<br/>  (favorite, share, info, edit, delete)<br/>- video playback support"]
+    AlbumScreen["AlbumScreen"]
+    TimelineScreen["TimelineScreen<br/>(grouped by date)"]
+    FavoritesScreen["FavoritesScreen"]
+    EditScreen["EditScreen<br/>- filters (B&W, sepia, invert)<br/>- brightness/contrast/saturation<br/>- rotation"]
+    MediaInfoScreen["MediaInfoScreen"]
+    SettingsSheet["SettingsSheet"]
+  end
+
+  subgraph Widgets["UI / Widgets"]
+    MediaGridItem["MediaGridItem<br/>(thumbnail + overlays:<br/>video duration, GIF, favorite)"]
+    AlbumCard["AlbumCard<br/>(cover + name + count)"]
+    GlassContainer["GlassContainer<br/>(backdrop blur)"]
+    FilterChipRow["FilterChipRow<br/>(All / Images / Videos / GIFs)"]
+    GridSizeSlider["GridSizeSlider<br/>(small/medium/large)"]
+    VideoPlayerWidget["VideoPlayerWidget"]
+    AnimatedGradientBg["AnimatedGradientBg"]
+    ThemeSelectorSheet["ThemeSelectorSheet"]
+  end
+
+  subgraph Theme["UI / Theme"]
+    GlassColors["GlassColors<br/>(shared palette)"]
+    GlassTheme["GlassTheme<br/>(Material ThemeData)"]
+    GlassTextStyles["GlassTextStyles<br/>(shared typography)"]
+  end
+
+  ThemeSettings -->|reads| SettingsService
+  GalleryProvider -->|reads/writes| SettingsService
+  GalleryProvider -->|calls| MediaService
+  GalleryProvider -.->|creates/uses| MediaItem
+  GalleryProvider -.->|creates/uses| Album
+
+  HomeScreen -->|watches| ThemeSettings
+  HomeScreen -->|watches| GalleryProvider
+  HomeScreen --> MediaGridItem
+  HomeScreen --> FilterChipRow
+  HomeScreen --> GridSizeSlider
+  HomeScreen --> AnimatedGradientBg
+  HomeScreen -.-> ViewerScreen
+  HomeScreen -.-> TimelineScreen
+  HomeScreen -.-> SettingsSheet
+
+  ViewerScreen --> GalleryProvider
+  ViewerScreen --> VideoPlayerWidget
+  ViewerScreen -.-> MediaInfoScreen
+  ViewerScreen -.-> EditScreen
+
+  EditScreen --> MediaItem
+  AlbumScreen --> AlbumCard
+
+  MediaGridItem --> MediaItem
+  MediaGridItem -.-> GalleryProvider
+  AlbumCard --> Album

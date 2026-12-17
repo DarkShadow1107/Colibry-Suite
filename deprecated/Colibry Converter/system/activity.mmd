@@ -1,0 +1,47 @@
+flowchart TD
+  START(["User opens Converter"])
+  START --> EMPTY["Empty state with<br/>link input field"]
+  EMPTY --> PASTE["User pastes URL<br/>in LinkInputField"]
+  PASTE --> ANALYZE{"Call analyzeUrl()"}
+
+  ANALYZE --> LOADING["Show loading spinner<br/>'Analyzing link...'"]
+  LOADING --> VALID{"URL valid?"}
+
+  VALID -->|"Invalid"| ERR["Show error message"]
+  ERR --> EMPTY
+
+  VALID -->|"Playlist"| PLAYLIST["getPlaylistInfo()<br/>stream videos"]
+  PLAYLIST --> PSHOW["Show PlaylistInfo header<br/>+ track list tiles"]
+  PSHOW --> CONV_BTN["Show CONVERT TO AAC button"]
+
+  VALID -->|"Single"| SINGLE["getTrackInfo()"]
+  SINGLE --> SSHOW["Show TrackInfo card<br/>(title, author, duration)"]
+  SSHOW --> CONV_BTN
+
+  CONV_BTN --> START_CONV["User taps convert"]
+  START_CONV --> PERM{"Request storage<br/>permission"}
+
+  PERM -->|"Denied"| ERR2["Show:<br/>'Storage permission required'"]
+  ERR2 --> EMPTY
+
+  PERM -->|"Granted"| LOOP["For each job in list"]
+
+  LOOP --> SET_DL["Set status = downloading"]
+  SET_DL --> THUMB["downloadThumbnail()<br/>save to app docs"]
+  THUMB --> AUDIO_STREAM["getBestAudioStream()<br/>select highest bitrate"]
+  AUDIO_STREAM --> DL_AUDIO["downloadAudioStream()<br/>save temp file"]
+  DL_AUDIO --> PROGRESS_30["Progress: 0% - 30%"]
+  PROGRESS_30 --> SET_CONV["Set status = converting"]
+  SET_CONV --> FFMPEG["convertToAac()<br/>native MethodChannel<br/>FFmpeg + metadata"]
+  FFMPEG --> PROGRESS_100["Progress: 30% - 100%"]
+  PROGRESS_100 --> DONE["Set status = completed<br/>outputPath = .m4a"]
+  DONE --> CLEAN["Delete temp audio file"]
+  CLEAN --> NEXT{"More jobs?"}
+
+  NEXT -->|"Yes"| LOOP
+  NEXT -->|"No"| SUMMARY["Show completed count<br/>+ ResultCards with share/open"]
+  SUMMARY --> RESET["User taps CONVERT MORE"]
+  RESET --> EMPTY
+
+  LOOP -->|"Any job fails"| FAILED["Set status = failed<br/>errorMessage recorded"]
+  FAILED --> NEXT

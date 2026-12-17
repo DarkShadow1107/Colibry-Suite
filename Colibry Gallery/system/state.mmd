@@ -1,0 +1,25 @@
+stateDiagram-v2
+    [*] --> Loading : loadMedia() called
+    Loading --> PermissionDenied : permissions not granted
+    Loading --> Ready : media & albums loaded
+
+    PermissionDenied --> Loading : User taps "Grant Permission"
+
+    Ready --> ViewingMedia : tap media item → open ViewerScreen
+
+    ViewingMedia --> Ready : close viewer (swipe down / tap X)
+    ViewingMedia --> ViewingMedia : swipe to next/prev media
+
+    Ready --> MultiSelect : long-press media
+    MultiSelect --> Ready : clear selection / action completes
+
+    Ready --> Editing : tap Edit in viewer
+    Editing --> ViewingMedia : close editor
+
+    Ready --> TimelineView : switch to timeline mode
+    TimelineView --> Ready : switch to grid mode
+
+    note left of Loading : Shows spinner
+    note right of Ready : Grid of thumbnails,<br/>fully interactive
+    note right of ViewingMedia : Full-screen PageView,<br/>overlay with actions
+    note right of MultiSelect : User can batch-select<br/>media items

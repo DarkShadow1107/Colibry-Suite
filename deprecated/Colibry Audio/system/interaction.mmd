@@ -1,0 +1,47 @@
+---
+title: Zenith Audio - User Adjusts EQ Band (Sequence)
+---
+%%{
+  init: {
+    "sequence": {
+      "showSequenceNumbers": true
+    }
+  }
+}%%
+
+sequenceDiagram
+  actor User as User
+  participant UI as HomeScreen/EqSlider
+  participant AC as AudioController
+  participant FFI as AudioEngineBindings (C Lib)
+  participant CH as MethodChannel (Android)
+  participant PREFS as SharedPreferences
+
+  User->>UI: Drag slider on band index i
+  UI->>AC: setBandGain(i, +3.5)
+  activate AC
+  AC->>AC: Clamp gain to [-12.0, 12.0]
+  AC->>AC: _currentPreset = 'Custom'
+  AC->>AC: notifyListeners()
+  AC-->>UI: UI rebuilds with new gain value
+  AC->>AC: _setBandGainThrottled(i, 3.5)
+  Note over AC: Check 16ms throttle
+  AC->>FFI: setEqBandGain(i, 3.5)
+  activate FFI
+  Note over FFI: C native: set_eq_band_gain()
+  FFI-->>AC: void (applied to audio stream)
+  deactivate FFI
+  AC->>CH: invokeMethod('setEqBandGain', {band: i, gain: 3.5})
+  activate CH
+  Note over CH: Android AudioEffect: setBandLevel()
+  CH-->>AC: void
+  deactivate CH
+  AC->>PREFS: _saveSettingsToPrefs()
+  activate PREFS
+  Note over PREFS: Persists band_gains list
+  PREFS-->>AC: saved
+  deactivate PREFS
+  deactivate AC
+
+  User->>UI: See gain value "+3.5 dB" and graph update
+  Note over UI: EqGraphWidget redraws smooth curve

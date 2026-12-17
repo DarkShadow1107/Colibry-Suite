@@ -1,0 +1,16 @@
+Optional Colibry Desktop Fedora runtime
+
+PRoot and pr-cli are separate executable programs from the pr project:
+https://github.com/oonid/pr/tree/1a951a9a581d7d267f4c28cbd846604723749ba7
+
+Corresponding code, dependency revisions and build scripts:
+https://github.com/oonid/pr/blob/1a951a9a581d7d267f4c28cbd846604723749ba7/LICENSE
+https://github.com/oonid/pr/blob/1a951a9a581d7d267f4c28cbd846604723749ba7/scripts/build.sh
+
+libproot.so: GPL-2.0-or-later with talloc under LGPL-3.0-or-later (GPL-3.0 as a whole).
+libproot-loader.so: GPL-2.0-or-later.
+libpr-cli.so: GPL-3.0-or-later.
+
+PRoot: STMicroelectronics / Cedric Vincent, Termux contributors and pr contributors.
+pr-cli: Termux and pr contributors.
+Fedora is a project of the Fedora Project. Fedora packages carry their own licenses.

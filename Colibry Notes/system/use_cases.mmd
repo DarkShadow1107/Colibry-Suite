@@ -1,0 +1,65 @@
+flowchart TD
+    User("User")
+    System("System")
+
+    UC1["Create a new note"]
+    UC2["Edit note title & content"]
+    UC3["Auto-save note every 5 seconds"]
+    UC4["Toggle checklist mode"]
+    UC5["Add / check / remove checklist items"]
+    UC6["Change note accent color<br/>(8 color options)"]
+    UC7["Add / remove labels on note"]
+    UC8["Assign note to a folder"]
+    UC9["Pin / unpin note"]
+    UC10["Archive / unarchive note"]
+    UC11["Move note to trash (soft delete)"]
+    UC12["Restore note from trash"]
+    UC13["Permanently delete note"]
+    UC14["Duplicate a note"]
+    UC15["Export note as Markdown text"]
+    UC16["Empty trash (permanent delete all)"]
+    UC17["Search notes by title or content"]
+    UC18["Filter notes by folder"]
+    UC19["Filter notes by label"]
+    UC20["Sort notes (date modified, date created, title)"]
+    UC21["Toggle view mode (list / grid)"]
+    UC22["Multi-select notes for bulk operations"]
+    UC23["Bulk pin / archive / delete notes"]
+    UC24["Manage folders (create, rename, delete)"]
+    UC25["Change folder color & icon"]
+    UC26["Change app theme"]
+    UC27["Export / import backup"]
+
+    User --> UC1
+    User --> UC2
+    User --> UC4
+    User --> UC5
+    User --> UC6
+    User --> UC7
+    User --> UC8
+    User --> UC9
+    User --> UC10
+    User --> UC11
+    User --> UC12
+    User --> UC13
+    User --> UC14
+    User --> UC15
+    User --> UC16
+    User --> UC17
+    User --> UC18
+    User --> UC19
+    User --> UC20
+    User --> UC21
+    User --> UC22
+    User --> UC23
+    User --> UC24
+    User --> UC25
+    User --> UC26
+    User --> UC27
+
+    UC3 --> System
+    UC11 --> System
+    UC12 --> System
+    UC13 --> System
+    UC16 --> System
+    UC27 --> System

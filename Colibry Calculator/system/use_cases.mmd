@@ -1,0 +1,92 @@
+---
+title: Zenith Calculator - Use Case Diagram
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart LR
+  User(["User"])
+
+  subgraph CalculatorUseCases["Use Cases"]
+    %% Standard Mode
+    UC1["Input digits (0-9)"]
+    UC2["Input operators (+, -, ×, ÷)"]
+    UC3["Input decimal point"]
+    UC4["Clear expression (C)"]
+    UC5["Backspace"]
+    UC6["Percentage"]
+    UC7["Evaluate expression (=)"]
+
+    %% Scientific Mode
+    UC8["Input trig functions\n(sin, cos, tan, asin, acos, atan)"]
+    UC9["Input log/ln"]
+    UC10["Input sqrt"]
+    UC11["Input constants (π, e)"]
+    UC12["Input parentheses"]
+    UC13["Input factorial (n!)"]
+    UC14["Square (x²)"]
+
+    %% Converter Mode
+    UC15["Select conversion category"]
+    UC16["Select source unit"]
+    UC17["Select target unit"]
+    UC18["Input converter value"]
+    UC19["Swap units"]
+    UC20["View converted result"]
+
+    %% Memory
+    UC21["Memory Clear (MC)"]
+    UC22["Memory Recall (MR)"]
+    UC23["Memory Add (M+)"]
+    UC24["Memory Subtract (M-)"]
+
+    %% History
+    UC25["View calculation history"]
+    UC26["Tap history entry to reuse"]
+    UC27["Clear all history"]
+
+    %% Navigation
+    UC28["Switch between modes\nStandard / Scientific / Converter"]
+    UC29["Change theme"]
+  end
+
+  User --- UC1
+  User --- UC2
+  User --- UC3
+  User --- UC4
+  User --- UC5
+  User --- UC6
+  User --- UC7
+  User --- UC8
+  User --- UC9
+  User --- UC10
+  User --- UC11
+  User --- UC12
+  User --- UC13
+  User --- UC14
+  User --- UC15
+  User --- UC16
+  User --- UC17
+  User --- UC18
+  User --- UC19
+  User --- UC20
+  User --- UC21
+  User --- UC22
+  User --- UC23
+  User -- UC24
+  User --- UC25
+  User --- UC26
+  User --- UC27
+  User --- UC28
+  User --- UC29
+
+  UC26 -.->|extends| UC25
+  UC7 -.->|includes| UC1
+  UC7 -.->|includes| UC2
+  UC14 -.->|extends| UC13

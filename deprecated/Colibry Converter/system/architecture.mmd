@@ -1,0 +1,37 @@
+flowchart TB
+  subgraph UI["UI Layer"]
+    SC["Screens\nHomeScreen"]
+    WD["Widgets\nGlassCard | LinkInputField\nProgressCard | ResultCard\nTrackListTile"]
+  end
+
+  subgraph PR["Providers<br/>(ChangeNotifier)"]
+    CVP["ConverterProvider\nplaylistInfo, singleTrackInfo\njobs list\nisConverting, isLoading\nerrorMessage<br/>analyzeUrl() | startConversion()\nreset()"]
+  end
+
+  subgraph SV["Services"]
+    YTS["YouTubeService\nYoutubeExplode client\nURL validation & parsing\ngetTrackInfo()\ngetPlaylistInfo()\ngetBestAudioStream()\ndownloadAudioStream()"]
+    CVS["ConversionService\nDio HTTP client\nMethodChannel (native)\ndownloadThumbnail()\nconvertToAac()"]
+  end
+
+  subgraph MD["Models"]
+    TI["TrackInfo\nvideoId, title, author\nalbum, duration\nthumbnailUrl, url"]
+    PI["PlaylistInfo\nid, title, author\nthumbnailUrl, tracks"]
+    CJ["ConversionJob\ntrack, index, total\nstatus, progress\noutputPath, errorMessage"]
+    CS["ConversionStatus\npending, downloading\nconverting, completed\nfailed"]
+  end
+
+  subgraph TH["Theme"]
+    GC["glass_colors.dart\nGlassColors"]
+    ZT["zenith_theme.dart\nZenithTheme"]
+  end
+
+  CVP --> TI
+  CVP --> PI
+  CVP --> CJ
+  CVP --> CS
+  CVP --> YTS
+  CVP --> CVS
+  SC --> WD
+  SC --> CVP
+  WD --> CVP
+  CVP --> TH

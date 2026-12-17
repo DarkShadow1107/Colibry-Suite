@@ -1,0 +1,37 @@
+stateDiagram-v2
+  [*] --> Idle : App starts
+
+  state CalendarProvider {
+    [*] --> MonthView : default
+    MonthView --> WeekView : setViewMode(week)
+    MonthView --> DayView : setViewMode(day)
+    MonthView --> AgendaView : setViewMode(agenda)
+    WeekView --> MonthView : setViewMode(month)
+    WeekView --> DayView : setViewMode(day)
+    DayView --> MonthView : setViewMode(month)
+    DayView --> WeekView : setViewMode(week)
+    AgendaView --> MonthView : setViewMode(month)
+
+    MonthView --> MonthView : goToNextMonth() / goToPreviousMonth()
+    WeekView --> WeekView : goToNextWeek() / goToPreviousWeek()
+    DayView --> DayView : goToNextDay() / goToPreviousDay()
+
+    MonthView --> MonthView : setSelectedDate(date)
+    WeekView --> WeekView : setSelectedDate(date)
+    DayView --> DayView : setSelectedDate(date)
+    AgendaView --> AgendaView : setSelectedDate(date)
+
+    MonthView --> MonthView : goToToday()
+    WeekView --> WeekView : goToToday()
+    DayView --> DayView : goToToday()
+    AgendaView --> AgendaView : goToToday()
+  }
+
+  state EventProvider {
+    [*] --> EventsLoading : loadEvents()
+    EventsLoading --> EventsLoaded : success
+    EventsLoaded --> EventsLoaded : addEvent()
+    EventsLoaded --> EventsLoaded : updateEvent()
+    EventsLoaded --> EventsLoaded : deleteEvent()
+    EventsLoaded --> EventsLoaded : initializeSampleEvents()
+  }

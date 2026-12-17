@@ -1,0 +1,44 @@
+flowchart TB
+  subgraph UI["UI Layer"]
+    SC["Screens\nHomeScreen | AlarmScreen\nStopwatchScreen | TimerScreen\nWorldClockScreen | SettingsSheet"]
+    WD["Widgets\nAnalogClockWidget | DigitalClockDisplay\nAlarmTile | TimePickerWheel\nLapTimeRow | TimerCircle\nCitySearchSheet | WorldCityTile\nGlassContainer | AnimatedGradientBg\nBottomNavClock | ThemeSelectorSheet"]
+  end
+
+  subgraph PR["Providers<br/>(ChangeNotifier)"]
+    CP["ClockProvider\nnow: DateTime\ntimezoneOffset\nupdate()"]
+    AP["AlarmProvider\nalarms list\nnextAlarm\nCRUD + toggle"]
+    TP["TimerProvider\ntimers list\nadd/start/pause/reset\nremove + tick()"]
+    SP["StopwatchProvider\nelapsed | isRunning\nlaps | bestLap\nstart/stop/reset/lap/tick"]
+    TSP["ThemeSettings\nthemeIndex\ncurrentTheme"]
+  end
+
+  subgraph SV["Services"]
+    SVC["SettingsService\nSharedPreferences\nsave/load alarms"]
+  end
+
+  subgraph MD["Models"]
+    AM["AlarmModel\nid, hour, minute\nisEnabled, repeatDays\nlabel, snoozeDuration\nisPm, toJson/fromJson"]
+    LT["LapTime\nlapNumber\nlapTime, cumulativeTime\nformatted strings"]
+    TP2["TimerPreset\nlabel, seconds\npresets list"]
+    WC["WorldCity\nname, country\ntimezoneId\nutcOffsetHours\npresetCities()"]
+  end
+
+  subgraph TH["Theme"]
+    CL["colors.dart\nGlassColors\nZenithThemeColors"]
+    AT["app_theme.dart"]
+    TX["text_styles.dart"]
+  end
+
+  CP --> TH
+  AP --> AM
+  AP --> SVC
+  TP --> TP2
+  SP --> LT
+  TSP --> TH
+  TSP --> SVC
+
+  SC --> WD
+  SC --> PR
+  WD --> PR
+  PR --> SV
+  PR --> MD

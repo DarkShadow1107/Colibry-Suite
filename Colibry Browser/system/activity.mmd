@@ -1,0 +1,17 @@
+flowchart TD
+  A[App start] --> B[StorageService.instance]
+  B --> C[Load tabs from prefs]
+  C --> D{tabs empty?}
+  D -- Yes --> E[newTab(zenith://start)]
+  D -- No --> F[Show last active tab]
+  E --> G[BrowserScreen]
+  F --> G
+  G --> H[Attach WebViewController]
+  H --> I[Resolve URL or query]
+  I --> J{Allowed by restrictions?}
+  J -- No --> K[Show blocked page]
+  J -- Yes --> L[Load URL]
+  L --> M[onLoadStop]
+  M --> N[Update title/favicon]
+  M --> O[Record history + top sites]
+  M --> P[Render]

@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
+import '../theme/colors.dart';
+
+/// Typography scale for the Zenith suite (DESIGN_LANGUAGE.md §3).
+/// Outfit, geometric, with the spec'd letter-spacing.
+class GlassTextStyles {
+  static TextStyle get titleLarge => GoogleFonts.outfit(
+    fontSize: 32,
+    fontWeight: FontWeight.bold,
+    color: GlassColors.textPrimary,
+    letterSpacing: -0.8,
+  );
+
+  static TextStyle get titleMedium => GoogleFonts.outfit(
+    fontSize: 24,
+    fontWeight: FontWeight.w600,
+    color: GlassColors.textPrimary,
+    letterSpacing: -0.4,
+  );
+
+  static TextStyle get titleSmall => GoogleFonts.outfit(
+    fontSize: 18,
+    fontWeight: FontWeight.w600,
+    color: GlassColors.textPrimary,
+  );
+
+  static TextStyle get bodyLarge => GoogleFonts.outfit(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    color: GlassColors.textSecondary,
+  );
+
+  static TextStyle get bodyMedium => GoogleFonts.outfit(
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    color: GlassColors.textSecondary,
+  );
+
+  static TextStyle get bodySmall => GoogleFonts.outfit(
+    fontSize: 12,
+    fontWeight: FontWeight.w400,
+    color: GlassColors.textMuted,
+  );
+
+  static TextStyle get labelLarge => GoogleFonts.outfit(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    color: GlassColors.textPrimary,
+    letterSpacing: 0.2,
+  );
+
+  static TextStyle get labelSmall => GoogleFonts.outfit(
+    fontSize: 10,
+    fontWeight: FontWeight.bold,
+    color: GlassColors.textMuted,
+    letterSpacing: 1.2,
+  );
+}

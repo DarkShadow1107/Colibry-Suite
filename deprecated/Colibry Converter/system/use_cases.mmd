@@ -1,0 +1,28 @@
+flowchart LR
+  actor User
+
+  UC1("Paste YouTube / YouTube Music URL")
+  UC2("Analyze single video")
+  UC3("Analyze playlist")
+  UC4("View playlist tracks")
+  UC5("Convert single track to AAC")
+  UC6("Batch convert playlist tracks")
+  UC7("View conversion progress")
+  UC8("Share / locate completed file")
+  UC9("Reset and start new conversion")
+  UC10("Retry failed conversion")
+
+  User --> UC1
+  User --> UC2
+  User --> UC3
+  User --> UC4
+  User --> UC5
+  User --> UC6
+  User --> UC7
+  User --> UC8
+  User --> UC9
+  User --> UC10
+
+  UC3 -.->|"includes"| UC4
+  UC6 -.->|"extends"| UC5
+  UC6 -.->|"includes"| UC7

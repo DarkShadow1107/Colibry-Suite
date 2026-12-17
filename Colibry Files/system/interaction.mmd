@@ -1,0 +1,36 @@
+sequenceDiagram
+    actor User
+    participant HomeScreen as HomeScreen
+    participant FP as FileProvider
+    participant FS as FileService
+    participant Settings as SettingsService
+    participant Filesystem as OS Filesystem
+
+    Note over User, Filesystem: Copy & Paste File Flow
+
+    User->>HomeScreen: Long-press file
+    HomeScreen->>FP: startSelectionMode(path)
+    FP-->>HomeScreen: selectionMode=true, selectedPaths=[path]
+    HomeScreen-->>User: Selection bar visible
+
+    User->>HomeScreen: Tap Copy icon
+    HomeScreen->>FP: copyToClipboard()
+    FP-->>HomeScreen: clipboardPaths=[path], clipboardIsCut=false
+
+    User->>HomeScreen: Tap breadcrumb to navigate
+    HomeScreen->>FP: navigateTo(newPath)
+    FP->>Settings: setLastPath(newPath)
+    FP->>Filesystem: Directory(newPath).list()
+    Filesystem-->>FP: file entities
+    FP-->>HomeScreen: files refreshed
+
+    User->>HomeScreen: Tap paste icon (header)
+    HomeScreen->>FP: pasteClipboard()
+    FP->>FS: copyFile(srcPath, destDir)
+    FS->>Filesystem: file.copy(destPath)
+    Filesystem-->>FS: success
+    FS-->>FP: true
+    FP->>FP: clipboardPaths=null, refresh()
+    FP->>Filesystem: Directory.list()
+    Filesystem-->>FP: updated file list
+    FP-->>HomeScreen: files updated with new file

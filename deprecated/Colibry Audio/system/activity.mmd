@@ -1,0 +1,99 @@
+---
+title: Zenith Audio - User Tweaks EQ + Applies Preset (Activity Flow)
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TD
+  Start(["User adjusts sound"]) --> ChooseAction
+
+  ChooseAction{"Choose action"} -->|"Adjust individual band"| BandAdjust
+  ChooseAction -->|"Select preset"| SelectPreset
+  ChooseAction -->|"DSP effect"| DSPAdjust
+  ChooseAction -->|"Toggle EQ"| ToggleEQ
+
+  subgraph BandAdjust["Adjust Band Gain"]
+    DIRECTION_LR
+    Drag["User drags EqSlider\non band i"]
+    Validate{"_bandGains[i] ∈ [-12, 12]?"}
+    SetCustom["_currentPreset = 'Custom'"]
+    Throttle["Throttle 16ms"]
+    FFIApply["FFI: setEqBandGain(i, gain)"]
+    CHApply["MethodChannel: setEqBandGain"]
+    SavePrefs["Save to SharedPreferences"]
+    Notify["notifyListeners()"]
+
+    Drag --> Validate
+    Validate -->|Yes| SetCustom
+    SetCustom --> Throttle --> FFIApply
+    FFIApply --> CHApply --> SavePrefs --> Notify
+    Validate -->|No - clamped| SetCustom
+  end
+
+  subgraph SelectPreset["Apply Preset"]
+    OpenSheet["User opens preset bottom sheet"]
+    Pick["User taps preset name"]
+    IsCustom{"Custom preset?"}
+    DeleteOption["Show delete (x) button"]
+    ApplyGains["For each band:\n_updateBandGainRaw()"]
+    SavePrefs2["Save to Prefs"]
+    Notify2["notifyListeners()"]
+
+    OpenSheet --> Pick
+    Pick --> IsCustom
+    IsCustom -->|Yes| DeleteOption
+    DeleteOption --> ApplyGains
+    IsCustom -->|No| ApplyGains
+    ApplyGains --> SavePrefs2 --> Notify2
+  end
+
+  subgraph DSPAdjust["Adjust DSP Effect"]
+    MoveSlider["User moves DSP slider"]
+    Identify{"Effect type?"}
+    Bass["setBassBoostStrength()"]
+    Surround["setVirtualizerStrength()"]
+    Loudness2["setLoudnessStrength()"]
+    Clarity2["setClarityStrength()"]
+    Dynamic2["setDynamicBoostStrength()"]
+    Ambiance2["setAmbianceStrength()"]
+    UpdateAll["FFI + MethodChannel + Prefs"]
+
+    MoveSlider --> Identify
+    Identify -->|Bass Boost| Bass
+    Identify -->|Surround| Surround
+    Identify -->|Loudness| Loudness2
+    Identify -->|Clarity| Clarity2
+    Identify -->|Dynamic Boost| Dynamic2
+    Identify -->|Ambiance| Ambiance2
+    Bass --> UpdateAll
+    Surround --> UpdateAll
+    Loudness2 --> UpdateAll
+    Clarity2 --> UpdateAll
+    Dynamic2 --> UpdateAll
+    Ambiance2 --> UpdateAll
+    UpdateAll --> NotifyDSP["notifyListeners()"]
+  end
+
+  subgraph ToggleEQ["Toggle EQ"]
+    Switch["User flips EQ toggle"]
+    Enabled{"Enabled?"}
+    Enable["setEqEnabled(true)\nFFI + Channel"]
+    Disable["setEqEnabled(false)\nFFI + Channel"]
+    DisableAllDSP["All DSP sliders disabled"]
+    Notify3["notifyListeners()"]
+
+    Switch --> Enabled
+    Enabled -->|Yes| Enable --> Notify3
+    Enabled -->|No| Disable --> DisableAllDSP --> Notify3
+  end
+
+  BandAdjust --> End(["EQ updated on audio stream"])
+  SelectPreset --> End
+  DSPAdjust --> End
+  ToggleEQ --> End

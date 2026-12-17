@@ -1,0 +1,29 @@
+flowchart LR
+  actor User
+
+  UC1("Browse calendar<br/>by month/week/day/agenda")
+  UC2("Navigate dates<br/>forward/backward")
+  UC3("Jump to today")
+  UC4("Add new event")
+  UC5("Edit existing event")
+  UC6("Delete event")
+  UC7("View event details")
+  UC8("Filter by category")
+  UC9("Set recurrence rule")
+  UC10("Change app theme")
+  UC11("Mark event as all-day")
+
+  User --> UC1
+  User --> UC2
+  User --> UC3
+  User --> UC4
+  User --> UC5
+  User --> UC6
+  User --> UC7
+  User --> UC8
+  User --> UC9
+  User --> UC10
+  User --> UC11
+
+  UC4 -.->|"extends"| UC9
+  UC5 -.->|"includes"| UC7

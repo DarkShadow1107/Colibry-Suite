@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="game_center_background">#0F071D</color>
+    <color name="game_center_icon_background">#110A2B</color>
+</resources>

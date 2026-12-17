@@ -1,0 +1,77 @@
+---
+title: Zenith Audio - Use Case Diagram
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart LR
+  %% Actors
+  User(["User"])
+
+  subgraph UseCases["Use Cases"]
+    %% EQ Adjustments
+    UC1["Adjust individual EQ band gain"]
+    UC2["Apply preset"]
+    UC3["Create custom preset"]
+    UC4["Delete custom preset"]
+    UC5["Toggle EQ on/off"]
+    UC6["Change band count (5-30)"]
+
+    %% DSP Effects
+    UC7["Adjust Bass Boost"]
+    UC8["Adjust Surround (Virtualizer)"]
+    UC9["Adjust Loudness"]
+    UC10["Adjust Clarity"]
+    UC11["Adjust Dynamic Boost"]
+    UC12["Adjust Ambiance"]
+    UC13["Adjust System Volume"]
+
+    %% Settings & Customization
+    UC14["Change theme"]
+    UC15["Toggle rainbow slider mode"]
+    UC16["Choose custom slider color"]
+    UC17["Configure Bass Center Freq"]
+    UC18["Configure Bass Max Gain"]
+    UC19["Configure Loudness Max Gain"]
+
+    %% Spectrum
+    UC20["Toggle spectrum analyzer"]
+    UC21["View spectrum visualizer"]
+
+    %% System
+    UC22["View privacy policy"]
+  end
+
+  User --- UC1
+  User --- UC2
+  User --- UC3
+  User --- UC4
+  User --- UC5
+  User --- UC6
+  User --- UC7
+  User --- UC8
+  User --- UC9
+  User --- UC10
+  User --- UC11
+  User --- UC12
+  User --- UC13
+  User --- UC14
+  User --- UC15
+  User --- UC16
+  User --- UC17
+  User --- UC18
+  User --- UC19
+  User --- UC20
+  User --- UC21
+  User --- UC22
+
+  %% Relationships between use cases
+  UC2 -.->|includes| UC1
+  UC3 -.->|extends| UC2
+  UC20 -.->|extends| UC21

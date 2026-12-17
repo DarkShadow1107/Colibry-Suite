@@ -1,0 +1,120 @@
+---
+title: Zenith Player - High-Level Architecture
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TB
+  subgraph App_Entry["App Entry"]
+    main["main.dart\nWidgetsFlutterBinding\nMediaKit.ensureInitialized()"]
+    app["ZenithPlayerApp\nStatefulWidget"]
+  end
+
+  subgraph Services["Services Layer"]
+    PS["PlayerService\nChangeNotifier\nmedia_kit Player wrapper"]
+    LS["LibraryService\nChangeNotifier\nTrack persistence\nAlbums/Artists/Folders"]
+    PLS["PlaylistService\nChangeNotifier\nNamed playlists\nTrack paths"]
+    SS["SettingsService\nChangeNotifier\nAppSettings load/save"]
+    NS["NotificationService\nStatic\nAndroid notification\nPlayback controls"]
+    SE["SpectrumEngine\nChangeNotifier\nProcedural spectrum\nTick-based animation"]
+  end
+
+  subgraph Models["Data Models"]
+    ZT["ZenithTrack\nfilePath, title, artist\nalbum, duration, kind\nisFavorite"]
+    AS["AppSettings\nvolume, speed, spectrum\nloop, shuffle, theme\npersistLibrary, crossfade"]
+    ID3["Id3Reader\nBinary ID3v2 parser\nTIT2, TPE1, TALB\nAPIC cover art"]
+    MH["MetadataHelper\nID3 enrichment\nPath-based fallback\nCover image cache"]
+    PB["PlaybackState\nisPlaying, isBuffering\nisCompleted"]
+  end
+
+  subgraph Widgets["UI / Widgets"]
+    HS["HomeShell\nMain scaffold\n6-tab navigation\nFile picker"]
+    HP["HomePage\nFavorites list"]
+    NPP["NowPlayingPage\nFull player\nArt disc / Video\nControls + Queue"]
+    MP["MiniPlayer\nCompact bar\nProgress + Controls"]
+    AP["AlbumsPage"]
+    ARP["ArtistsPage"]
+    TP["TracksPage"]
+    FP["FoldersPage"]
+    PLP["PlaylistsPage"]
+    TL["SpectrumTimeline\nCustomPainter\n4 styles: bars/mirror/wave/dots"]
+    TT["TrackTile\nTrack list item"]
+    GC["GlassCard\nGlassmorphic container"]
+    SHS["SettingsSheet"]
+  end
+
+  subgraph Theme["Theme"]
+    ZC["ZenithThemeColors\n4 built-in themes"]
+    GC2["GlassColors\nStatic palette"]
+    ZT2["buildZenithTheme()\nFlutter ThemeData"]
+  end
+
+  main --> PS
+  main --> LS
+  main --> PLS
+  main --> SS
+  main --> SE
+  main --> app
+
+  app --> HS
+
+  HS --> HP
+  HS --> NPP
+  HS --> MP
+  HS --> AP
+  HS --> ARP
+  HS --> TP
+  HS --> FP
+  HS --> PLP
+  HS --> TL
+
+  NPP --> TL
+  NPP --> GC
+  MP --> TL
+
+  PS --> ZT
+  PS --> PB
+  LS --> ZT
+  PLS -->|Playlist| ZT
+  SS --> AS
+  SE --> AS
+
+  MH --> ID3
+  MH --> ZT
+  LS --> MH
+
+  PS --> NS
+
+  %% Service wiring in HomeShell
+  HS --> PS
+  HS --> LS
+  HS --> PLS
+  HS --> SS
+  HS --> SE
+
+  %% Theme
+  NPP --> ZC
+  NPP --> ZT2
+  MP --> ZC
+  HS --> ZC
+  HS --> ZT2
+
+  subgraph External["External"]
+    MK["media_kit Player\nlibmpv-based\nAudio/Video playback"]
+    FP2["file_picker\nSystem file dialog"]
+    FLN["flutter_local_notifications\nAndroid notification channel"]
+    PP["path_provider\nApp support directory"]
+  end
+
+  PS --> MK
+  HS --> FP2
+  NS --> FLN
+  LS --> PP
+  PLS --> PP
+  SS --> PP

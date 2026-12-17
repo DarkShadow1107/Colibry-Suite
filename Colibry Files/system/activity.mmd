@@ -1,0 +1,60 @@
+flowchart TD
+    Start(["App launched"]) --> LoadSettings["Load settings<br/>(theme, viewMode, sort, lastPath)"]
+    LoadSettings --> Navigate["Navigate to lastPath<br/>or default /storage/emulated/0"]
+    Navigate --> ListFiles["List directory contents<br/>via Directory.list()"]
+    ListFiles --> BuildItems["Build FileItem list<br/>(name, path, size, mimeType, category)"]
+
+    BuildItems --> ApplySort["Apply sort mode<br/>(name/date/size/type)"]
+    ApplySort --> Render["Render file list<br/>as ListView or GridView"]
+
+    Render --> UserChoice{"User action?"}
+
+    UserChoice -->|"Tap directory"| NavigateDir["navigateTo(dirPath)<br/>save to history"]
+    NavigateDir --> ListFiles
+
+    UserChoice -->|"Tap file"| OpenViewer["Open FileViewerScreen<br/>→ show properties + actions"]
+    OpenViewer --> FileAction{"Action?"}
+    FileAction -->|"Rename"| Rename["showRenameDialog()<br/>→ FileService.renameFile()"]
+    FileAction -->|"Delete"| Delete["showDeleteDialog()<br/>→ FileService.deleteFile()"]
+    FileAction -->|"Copy"| FileCopy["startSelectionMode()<br/>→ copyToClipboard()"]
+    FileAction -->|"Cut"| FileCut["startSelectionMode()<br/>→ cutToClipboard()"]
+    FileAction -->|"Extract"| Extract["FileService.extractArchive()"]
+    FileAction -->|"Favorite"| ToggleFav["toggleFavorite()<br/>→ save to prefs"]
+    FileCopy --> Render
+    FileCut --> Render
+    Rename --> Refresh["refresh() → reload files"]
+    Delete --> Refresh
+    Extract --> Refresh
+
+    UserChoice -->|"Long press"| SelectMode["Start selection mode"]
+    SelectMode --> BatchAction{"Batch action?"}
+    BatchAction -->|"Copy"| BatchCopy["copyToClipboard()"]
+    BatchAction -->|"Cut"| BatchCut["cutToClipboard()"]
+    BatchAction -->|"Delete"| BatchDelete["deleteSelected()"]
+    BatchAction -->|"Zip"| BatchZip["compressFiles()<br/>→ FileService.compressFiles()"]
+    BatchCopy --> NavigateDir
+    BatchCut --> NavigateDir
+    BatchDelete --> Refresh
+    BatchZip --> Refresh
+
+    UserChoice -->|"Search"| Search["Type query in search bar"]
+    Search --> Filter["search() → filter in-memory<br/>OR searchDeep() → recursive scan"]
+    Filter --> Render
+
+    UserChoice -->|"Sort"| OpenSort["Open sort bottom sheet<br/>select Name/Date/Size/Type"]
+    OpenSort --> ApplySort
+
+    UserChoice -->|"Toggle view"| ToggleView["setViewMode(list/grid)"]
+    ToggleView --> Render
+
+    UserChoice -->|"FAB → New"| CreateMenu["Show create menu"]
+    CreateMenu -->|"Folder"| NewFolder["createFolder()<br/>→ FileService.createFolder()"]
+    CreateMenu -->|"File"| NewFile["create empty file on disk"]
+    NewFolder --> Refresh
+    NewFile --> Refresh
+
+    UserChoice -->|"Bottom nav"| SwitchTab{"Tab?"}
+    SwitchTab -->|"Categories"| ShowCategories["Load category counts<br/>→ show category grid"]
+    SwitchTab -->|"Storage"| ShowStorage["FileService.getStorageInfo()<br/>→ storage overview"]
+    SwitchTab -->|"Recent"| ShowRecent["Show recent files list"]
+    SwitchTab -->|"Favorites"| ShowFavorites["Show favorited files"]

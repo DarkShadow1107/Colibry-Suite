@@ -1,0 +1,23 @@
+stateDiagram-v2
+    [*] --> Active : Note created
+
+    Active --> Editing : User opens editor
+    Editing --> Active : Auto-save fires<br/>(timer every 5s)
+    Editing --> Active : User presses back<br/>(save on dispose)
+
+    Active --> Archived : toggleArchive()
+    Archived --> Active : toggleArchive()
+
+    Active --> Trashed : deleteNote()/bulkDelete()<br/>(isTrashed=true, deletedAt=now)
+    Trashed --> Active : restoreNote()<br/>(isTrashed=false, deletedAt=null)
+
+    Trashed --> Deleted : permanentDelete()<br/>(remove from list)
+    Deleted --> [*]
+
+    Active --> Pinned : togglePin()<br/>(isPinned=true)
+    Pinned --> Active : togglePin()<br/>(isPinned=false)
+
+    note right of Active : Shows in note list<br/>(filteredNotes)
+    note right of Trashed : Shows in TrashScreen<br/>only, 30-day auto-delete
+    note right of Archived : Hidden from main list,<br/>can be restored
+    note right of Pinned : Displayed in separate<br/>"PINNED" section

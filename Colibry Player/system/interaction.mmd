@@ -1,0 +1,80 @@
+---
+title: Zenith Player - User Plays a Track (Sequence)
+---
+%%{
+  init: {
+    "sequence": {
+      "showSequenceNumbers": true
+    }
+  }
+}%%
+
+sequenceDiagram
+  actor User as User
+  participant HS as HomeShell
+  participant PS as PlayerService
+  participant LS as LibraryService
+  participant MK as media_kit Player
+  participant NS as NotificationService
+  participant SE as SpectrumEngine
+
+  User->>HS: Tap "Add files" button
+  HS->>HS: _pickMediaFiles()
+  activate HS
+  HS->>HS: FilePicker.platform.pickFiles()
+  HS->>HS: _buildTrack() for each file
+  HS->>HS: MetadataHelper.enrich(track)
+  Note over HS: Id3Reader: TIT2, TPE1, TALB, APIC
+  HS->>LS: addTracks(tracks)
+  activate LS
+  LS->>LS: Deduplicate by filePath
+  LS->>LS: Sort + store in _tracks
+  LS-->>HS: notifyListeners()
+  deactivate LS
+
+  HS->>PS: setQueueAndPlay(allTracks, startIndex)
+  activate PS
+
+  PS->>PS: Build List<Media> from filePaths
+  PS->>MK: _player.open(Playlist(medias), play: true)
+  activate MK
+  MK-->>PS: Opening media...
+  deactivate MK
+
+  PS->>PS: _index = startIndex
+  PS->>PS: _current = _queue[_index]
+  PS-->>HS: notifyListeners()
+  deactivate PS
+
+  Note over PS,MK: Streams firing...
+
+  MK-->>PS: stream.duration: 245000ms
+  PS->>PS: _duration = 245s
+  PS->>PS: _current.duration = 245s
+  PS-->>HS: notifyListeners()
+
+  MK-->>PS: stream.playing: true
+  PS->>PS: _isPlaying = true
+  PS->>HS: notifyListeners()
+
+  PS->>NS: show(currentTrack, isPlaying=true)
+  activate NS
+  NS->>NS: _plugin.show(id=42, title, body, cover)
+  NS-->>PS: notification shown
+  deactivate NS
+
+  HS-->>User: UI updates: MiniPlayer appears, now playing info
+
+  MK-->>PS: stream.position: 5000ms
+  PS->>PS: _position = 5s
+  PS-->>HS: notifyListeners()
+
+  SE->>SE: spectrum tick
+  Note over SE: Procedural spectrum generation
+  SE-->>HS: notifyListeners (via SpectrumTimeline)
+
+  User->>HS: Tap MiniPlayer
+  HS->>HS: _openNowPlaying()
+  HS-->>User: NowPlayingPage slides up
+
+  Note over HS: User sees full art disc, spectrum timeline, controls

@@ -1,0 +1,138 @@
+<?xml version="1.0"?>
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL"/>
+  <Scene backgroundColor="#ff0a0714">
+    <Variant mode="AMBIENT" target="backgroundColor" value="#ff000000"/>
+    <PartDraw x="58" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff8a2be2"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="58" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff00a6a6"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="58" y="344" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffd43f00"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="86" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff00a6a6"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="86" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffd43f00"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="114" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffd43f00"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="114" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff007a4d"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="142" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff007a4d"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="226" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff00a6a6"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="226" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffd43f00"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="254" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffd43f00"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="254" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff007a4d"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="282" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff007a4d"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="282" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffb0006e"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="310" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffb0006e"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="310" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff8a2be2"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="338" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff8a2be2"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="338" y="372" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff00a6a6"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="338" y="344" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ffd43f00"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="366" y="400" width="26" height="26" pivotX="0.5" pivotY="0.5" alpha="210">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="26" height="26" cornerRadiusX="5" cornerRadiusY="5">
+        <Fill color="#ff00a6a6"/>
+      </RoundRectangle>
+    </PartDraw>
+    <DigitalClock x="75" y="108" width="300" height="100" pivotX="0.5" pivotY="0.5">
+      <TimeText x="0" y="0" width="300" height="100" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+        <Font family="SYNC_TO_DEVICE" size="76" weight="NORMAL" slant="NORMAL" color="#ffffffff"/>
+      </TimeText>
+    </DigitalClock>
+    <PartText x="150" y="225" width="150" height="22" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <Text align="CENTER" ellipsis="FALSE">
+        <Font family="SYNC_TO_DEVICE" size="14" weight="BOLD" slant="NORMAL" color="#aa8a2be2">TETROMINO</Font>
+      </Text>
+    </PartText>
+  </Scene>
+</WatchFace>

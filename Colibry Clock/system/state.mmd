@@ -1,0 +1,46 @@
+stateDiagram-v2
+  [*] --> ClockTab : App launch
+
+  state MainShell {
+    ClockTab --> AlarmTab : switch tab
+    ClockTab --> StopwatchTab : switch tab
+    ClockTab --> TimerTab : switch tab
+    ClockTab --> WorldClockTab : switch tab
+    AlarmTab --> ClockTab : switch tab
+    StopwatchTab --> ClockTab : switch tab
+    TimerTab --> ClockTab : switch tab
+    WorldClockTab --> ClockTab : switch tab
+  }
+
+  state StopwatchProvider {
+    [*] --> Idle
+    Idle --> Running : start()
+    Running --> Running : lap() records LapTime
+    Running --> Running : tick() increments elapsed
+    Running --> Stopped : stop()
+    Stopped --> Running : start() (resume)
+    Stopped --> Idle : reset()
+  }
+
+  state TimerProvider {
+    [*] --> NoTimers
+    NoTimers --> HasTimers : addTimer()
+    HasTimers --> HasTimers : startTimer(id)
+    HasTimers --> Running : timer.isRunning = true
+    Running --> Paused : pauseTimer(id)
+    Running --> Completed : tick() reaches 0
+    Paused --> Running : startTimer(id)
+    Paused --> Idle : resetTimer(id)
+    Completed --> Idle : resetTimer(id)
+    Running --> HasTimers : removeTimer(id)
+    Completed --> HasTimers : removeTimer(id)
+  }
+
+  state AlarmProvider {
+    [*] --> Empty
+    Empty --> HasAlarms : addAlarm()
+    HasAlarms --> HasAlarms : toggleAlarm(id)
+    HasAlarms --> HasAlarms : updateAlarm(id)
+    HasAlarms --> Empty : removeAlarm() last
+    HasAlarms --> HasAlarms : removeAlarm()
+  }

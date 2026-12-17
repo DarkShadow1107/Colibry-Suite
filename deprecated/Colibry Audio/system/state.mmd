@@ -1,0 +1,82 @@
+---
+title: Zenith Audio - AudioController State Machine
+---
+%%{
+  init: {
+    "state": {
+      "defaultTextColor": "#ffffff"
+    }
+  }
+}%%
+
+stateDiagram-v2
+    [*] --> Initializing
+
+    state Initializing {
+      [*] --> InitBandArrays
+      InitBandArrays --> RebuildPresets
+      RebuildPresets --> InitBindings
+      InitBindings --> InitPrefs
+      InitPrefs --> InitAndroidEffects
+      InitAndroidEffects --> StartPolling
+      StartPolling --> Ready
+    }
+
+    state Ready {
+      [*] --> EqEnabled
+      EqEnabled --> EqDisabled: setEqEnabled(false)
+      EqDisabled --> EqEnabled: setEqEnabled(true)
+
+      state EQ_Active {
+        [*] --> FlatPreset
+        FlatPreset --> PresetApplied: applyPreset(name)
+        PresetApplied --> CustomMode: setBandGain(index, gain)
+        CustomMode --> PresetApplied: applyPreset(name)
+        CustomMode --> CustomMode: setBandGain(index, gain)
+        PresetApplied --> PresetApplied: setBandGain(index, gain)
+      }
+
+      state DSP_Active {
+        [*] --> BassBoost
+        [*] --> Virtualizer
+        [*] --> Loudness
+        [*] --> Clarity
+        [*] --> DynamicBoost
+        [*] --> Ambiance
+      }
+    }
+
+    state SpectrumAnalyzer {
+      [*] --> SpectrumDisabled
+      SpectrumDisabled --> SpectrumActive: setSpectrumEnabled(true)
+      SpectrumActive --> SpectrumActive: _startFftPolling()\n32ms interval
+      SpectrumActive --> SpectrumDisabled: setSpectrumEnabled(false)
+    }
+
+    Ready --> SpectrumAnalyzer: toggle spectrum
+    SpectrumAnalyzer --> Ready: disable spectrum
+
+    Ready --> ThemeChange: setTheme(name)
+    ThemeChange --> Ready
+
+    Ready --> RainbowToggle: setRainbowMode(bool)
+    RainbowToggle --> Ready
+
+    Ready --> BandCountChange: setBandCount(n)
+    BandCountChange --> RebuildPresets
+    BandCountChange --> Ready
+
+    Ready --> PersistSettings: auto-save on change
+    PersistSettings --> Ready
+
+    Ready --> [*]: dispose()
+
+    note right of Initializing
+      Constructor runs all init
+      steps synchronously
+    end note
+
+    note right of SpectrumAnalyzer
+      Polls getEqBandLevels
+      every 32ms via MethodChannel
+    end note

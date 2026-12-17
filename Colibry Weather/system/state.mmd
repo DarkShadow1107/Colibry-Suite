@@ -1,0 +1,41 @@
+stateDiagram-v2
+  [*] --> Initializing : App start
+
+  state Initializing {
+    [*] --> LoadingSettings
+    LoadingSettings --> LoadingLocation : settings loaded
+    LoadingLocation --> FetchingWeather : location ready
+    LoadingLocation --> DefaultLocation : GPS failed
+    DefaultLocation --> FetchingWeather
+    FetchingWeather --> ParsingData : API response
+    ParsingData --> FetchingAirQuality : weather parsed
+    FetchingAirQuality --> Ready : air quality fetched
+  }
+
+  state WeatherProvider {
+    Ready --> Refreshing : refreshWeather()
+    Ready --> Refreshing : switchLocation()
+    Refreshing --> Ready : success
+    Refreshing --> Error : API failure
+    Ready --> AddingLocation : addLocation()
+    AddingLocation --> Refreshing
+    Ready --> RemovingLocation : removeLocation()
+    RemovingLocation --> Refreshing
+    Error --> Ready : retry/refresh
+  }
+
+  state LoadingState {
+    [*] --> idle
+    idle --> loading : start request
+    loading --> loaded : success
+    loading --> error : failure
+    loaded --> loading : refresh
+    error --> loading : retry
+  }
+
+  state AirQualityState {
+    [*] --> idle
+    idle --> loading : fetchAirQuality()
+    loading --> loaded : success
+    loading --> error : failure
+  }

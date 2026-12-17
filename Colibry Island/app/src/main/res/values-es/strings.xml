@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">Muestra música, temporizadores, llamadas, notificaciones y eventos del sistema en una cápsula junto a la cámara. El servicio comprueba la aplicación activa para gestionar la visibilidad. Lee indicaciones, temporizadores y detalles de pago en pantallas compatibles. Las funciones opcionales detectan el panel de notificaciones y los elementos desplazables para volver al inicio. Todo se procesa en tu dispositivo.</string>
+</resources>

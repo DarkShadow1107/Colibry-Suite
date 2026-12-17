@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Dial pad background -->
+    <path
+        android:pathData="M0,0 h108 v108 h-108 z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0"
+                android:startY="0"
+                android:endX="108"
+                android:endY="108"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF34C759" />
+                <item android:offset="1.0" android:color="#FF1E9E40" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <!-- 3x3 grid dots -->
+    <path android:fillColor="#FFFFFF" android:pathData="M 40, 35 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 54, 35 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 68, 35 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 40, 47 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 54, 47 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 68, 47 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 40, 59 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 54, 59 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+    <path android:fillColor="#FFFFFF" android:pathData="M 68, 59 a 3,3 0 1,0 0,6 a 3,3 0 1,0 0,-6 Z"/>
+</vector>

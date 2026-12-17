@@ -1,0 +1,74 @@
+# Flutter and Dart generated state
+**/.dart_tool/
+**/.flutter-plugins
+**/.flutter-plugins-dependencies
+**/.packages
+**/build/
+**/coverage/
+**/local.properties
+**/.gradle/
+**/.kotlin/
+
+# Local release signing — never commit keystores or passwords
+**/keystore.properties
+**/*.jks
+**/*.keystore
+signing/
+zenith-release.properties
+.zenith/
+
+# Local release outputs and diagnostics
+**/dist/*.apk
+**/dist/**/*.apk
+**/dist/*.aab
+crash_report.log
+release-manifest.json
+**/*.sha256
+
+# IDE and operating-system metadata
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local archives, private release material and unrelated legacy root project
+/arhives/
+/system/
+/logs/
+/android/
+/lib/
+/gradlew
+/gradlew.bat
+/branding/backups/
+/Colibry Island/icon-backup/
+/Colibry Island/video/
+/Colibry Island/docs/
+/ADDITIONAL_PLAN.md
+**/dist/
+**/node_modules/
+**/.cxx/
+**/.pytest_cache/
+**/__pycache__/
+**/ephemeral/
+**/.env*
+**/key.properties
+**/google-services.json
+**/GoogleService-Info.plist
+**/GeneratedPluginRegistrant.java
+**/Generated.xcconfig
+**/flutter_export_environment.sh
+*.apk
+*.aab
+*.apks
+*.log
+*.tmp
+*.pem
+*.pfx
+*.p12
+*.key
+*.pk8
+*.der
+*.db
+*.hprof
+*.pyc

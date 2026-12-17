@@ -1,0 +1,74 @@
+flowchart TB
+  subgraph Models["Models Layer"]
+    FileItem["FileItem<br/>(name, path, size, type, icon)"]
+    FileCategory["FileCategory enum<br/>(image, video, audio,<br/>document, archive, apk, other)"]
+    StorageInfo["StorageInfo<br/>(total, used, free)"]
+  end
+
+  subgraph Providers["Providers Layer (ChangeNotifier)"]
+    FileProvider["FileProvider<br/>- currentPath, files, viewMode<br/>- sortMode, searchQuery<br/>- selectionMode, clipboard<br/>- favorites, recentFiles<br/>- navigationHistory"]
+    ThemeSettings["ThemeSettings<br/>- currentTheme, themeName<br/>- load(), setTheme()"]
+  end
+
+  subgraph Services["Services Layer"]
+    FileService["FileService<br/>- listDirectory()<br/>- copy/move/delete/rename<br/>- compressFiles()/extractArchive()<br/>- searchFiles()/getStorageInfo()"]
+    SettingsService["SettingsService<br/>- SharedPreferences persistence<br/>- theme, view, sort, favorites"]
+  end
+
+  subgraph Screens["UI / Screens"]
+    HomeScreen["HomeScreen<br/>- file list with search/sort<br/>- bottom nav (Browse, Categories,<br/>  Storage, Recent, Favorites)<br/>- selection bar, FAB, breadcrumb"]
+    FileViewerScreen["FileViewerScreen<br/>- file properties, actions<br/>  (rename, copy, cut, delete)"]
+    CategoriesScreen["CategoriesScreen<br/>- grouped by type<br/>  (Images, Videos, Audio,<br/>  Documents, Archives, APKs)"]
+    StorageScreen["StorageScreen<br/>- usage overview, breakdown<br/>- large files, duplicates"]
+    RecentScreen["RecentScreen"]
+    FavoritesScreen["FavoritesScreen"]
+    SettingsSheet["SettingsSheet<br/>- theme selector<br/>- default view/sort<br/>- hidden files toggle"]
+  end
+
+  subgraph Widgets["UI / Widgets"]
+    FileListTile["FileListTile<br/>(list view item)"]
+    FileGridItem["FileGridItem<br/>(grid view item)"]
+    GlassContainer["GlassContainer<br/>(backdrop blur wrapper)"]
+    BreadcrumbBar["BreadcrumbBar<br/>(path navigation)"]
+    StorageBar["StorageBar<br/>(usage progress)"]
+    AnimatedGradientBg["AnimatedGradientBg"]
+    ThemeSelectorSheet["ThemeSelectorSheet"]
+  end
+
+  subgraph Theme["UI / Theme"]
+    GlassColors["GlassColors<br/>(5 theme palettes + glass tokens)"]
+    GlassTheme["GlassTheme<br/>(Material ThemeData)"]
+    GlassTextStyles["GlassTextStyles<br/>(typography)"]
+  end
+
+  ThemeSettings -->|reads| SettingsService
+  FileProvider -->|reads/writes| SettingsService
+  FileProvider -->|calls| FileService
+  FileProvider -.->|creates| FileItem
+  FileProvider -->|uses| StorageInfo
+
+  HomeScreen -->|provides| ThemeSettings
+  HomeScreen -->|provides| FileProvider
+  HomeScreen --> FileListTile
+  HomeScreen --> FileGridItem
+  HomeScreen --> BreadcrumbBar
+  HomeScreen --> GlassContainer
+  HomeScreen --> AnimatedGradientBg
+  HomeScreen --> CategoriesScreen
+  HomeScreen --> StorageScreen
+  HomeScreen --> RecentScreen
+  HomeScreen --> FavoritesScreen
+  HomeScreen -.-> FileViewerScreen
+
+  FileViewerScreen --> FileProvider
+  CategoriesScreen --> FileProvider
+  StorageScreen --> FileService
+  SettingsSheet --> ThemeSettings
+  SettingsSheet --> FileProvider
+  SettingsSheet --> ThemeSelectorSheet
+
+  GlassContainer -.-> GlassColors
+  GlassContainer -.-> GlassTheme
+  FileListTile -.-> GlassColors
+  FileGridItem -.-> GlassColors
+  BreadcrumbBar -.-> GlassColors

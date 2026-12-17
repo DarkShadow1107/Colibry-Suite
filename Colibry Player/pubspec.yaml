@@ -1,0 +1,33 @@
+name: zenith_player
+description: "Colibry Player - a local media player for Android and Windows supporting every audio/video format with a spectrum timeline."
+publish_to: 'none'
+
+version: 0.95.0+95
+
+environment:
+  sdk: ^3.10.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  file_picker: ^8.1.7
+  flutter_local_notifications: ^21.0.0
+  http: ^1.2.2
+  lucide_icons: ^0.257.0
+  media_kit: ^1.1.11
+  media_kit_video: ^1.0.5
+  media_kit_libs_windows_video: ^1.0.2
+  media_kit_libs_android_video: ^1.0.2
+  path_provider: ^2.1.4
+  shared_preferences: ^2.3.2
+  zenith_ui:
+    path: ../packages/zenith_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

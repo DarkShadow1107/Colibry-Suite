@@ -1,0 +1,43 @@
+sequenceDiagram
+  actor User
+  participant HomeScreen
+  participant WeatherProvider
+  participant OpenMeteoApiService
+  participant LocationService
+  participant SettingsService
+
+  User->>HomeScreen: Open app
+  HomeScreen->>WeatherProvider: initialize()
+  WeatherProvider->>SettingsService: getTemperatureUnit()
+  WeatherProvider->>SettingsService: getWindSpeedUnit()
+  WeatherProvider->>SettingsService: getSavedLocations()
+  SettingsService-->>WeatherProvider: locations list
+  alt No saved locations
+    WeatherProvider->>LocationService: getCurrentLocation()
+    LocationService-->>WeatherProvider: LocationData (GPS)
+  end
+  WeatherProvider->>OpenMeteoApiService: fetchWeatherData(lat, lon)
+  OpenMeteoApiService-->>WeatherProvider: JSON weather data
+  WeatherProvider->>WeatherProvider: parse WeatherData, HourlyForecasts, DailyForecasts
+  WeatherProvider->>OpenMeteoApiService: fetchAirQuality(lat, lon)
+  OpenMeteoApiService-->>WeatherProvider: JSON air quality data
+  WeatherProvider-->>HomeScreen: notifyListeners()
+  HomeScreen->>HomeScreen: Render all weather cards
+
+  User->>HomeScreen: Pull down to refresh
+  HomeScreen->>WeatherProvider: refreshWeather()
+  WeatherProvider->>OpenMeteoApiService: fetchWeatherData(lat, lon)
+  OpenMeteoApiService-->>WeatherProvider: fresh data
+  WeatherProvider-->>HomeScreen: notifyListeners()
+
+  User->>HomeScreen: Tap search bar
+  HomeScreen->>HomeScreen: Show LocationSearchSheet
+  User->>LocationSearchSheet: Type city name
+  LocationSearchSheet->>OpenMeteoApiService: searchCities(query)
+  OpenMeteoApiService-->>LocationSearchSheet: List of LocationData
+  User->>LocationSearchSheet: Select a city
+  LocationSearchSheet->>WeatherProvider: addLocation(selected)
+  WeatherProvider->>OpenMeteoApiService: fetchWeatherData(lat, lon)
+  WeatherProvider->>OpenMeteoApiService: fetchAirQuality(lat, lon)
+  WeatherProvider->>SettingsService: saveLocations()
+  WeatherProvider-->>HomeScreen: notifyListeners()

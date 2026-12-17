@@ -1,0 +1,29 @@
+name: zenith_keyboard
+description: "A lightweight, fast keyboard app with persistent clipboard and multiple themes."
+publish_to: 'none'
+version: 0.95.0+95
+
+environment:
+  sdk: '>=3.10.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  characters: ^1.4.0
+  provider: ^6.1.5+1
+  lucide_icons: ^0.257.0
+  shared_preferences: ^2.5.5
+  sqflite: ^2.4.2+1
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  intl: ^0.20.3
+  zenith_ui:
+    path: ../packages/zenith_ui
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true

@@ -1,0 +1,31 @@
+flowchart TD
+  A["App Starts<br/>main()"] --> B["MultiProvider wraps app<br/>ClockProvider, AlarmProvider<br/>TimerProvider, StopwatchProvider<br/>ThemeSettings"]
+  B --> C["MainShell with BottomNavClock"]
+  C --> D{"User selects tab"}
+
+  D -->|"Home (Clock)"| E["HomeScreen shows<br/>AnalogClock + DigitalClock<br/>ClockProvider.update() every second"]
+  D -->|"Alarm"| F["AlarmScreen shows alarms<br/>User can add/set/toggle/delete<br/>AlarmProvider manages list"]
+  D -->|"Stopwatch"| G["StopwatchScreen<br/>Start/Stop/Reset/Lap<br/>StopwatchProvider.tick() every 50ms"]
+  D -->|"Timer"| H["TimerScreen<br/>Add presets/custom timer<br/>TimerProvider.tick() every second"]
+  D -->|"World Clock"| I["WorldClockScreen<br/>Shows preset cities<br/>with local times"]
+
+  F --> J["User taps + to add alarm"]
+  J --> K["TimePickerWheel: set hour/minute"]
+  K --> L["Set label, repeat days, snooze"]
+  L --> M["AlarmProvider.addAlarm()"]
+  M --> N["SettingsService.saveAlarms()"]
+
+  G --> O["User taps Start"]
+  O --> P["StopwatchProvider.start()"]
+  P --> Q["Timer fires every 50ms -> tick(delta)"]
+  Q --> R["Elapsed increases, UI updates"]
+  R --> S["User taps Lap -> LapTime recorded"]
+  R --> T["User taps Stop -> elapsed freezes"]
+  T --> U["User taps Reset -> clear all"]
+
+  H --> V["User picks preset (5min, 10min...)"]
+  V --> W["TimerProvider.addTimer(label, seconds)"]
+  W --> X["User taps Start on timer"]
+  X --> Y["TimerProvider.startTimer(id)"]
+  Y --> Z["Every second -> tick() decrements"]
+  Z --> AA["Timer reaches 0 -> isCompleted = true"]

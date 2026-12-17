@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Desktop: cast screen + wireless signal -->
+    <path android:fillColor="#FF0F071D" android:pathData="M0,0h108v108h-108z" />
+    <!-- Screen -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M22,32h64v44h-64zM24,34v40h60v-40z" />
+    <path android:fillColor="#FF00E5FF" android:pathData="M26,36h56v32h-56z" />
+    <!-- Mirror reflection gradient -->
+    <path android:fillColor="#3300E5FF" android:pathData="M26,36h56v16h-56z" />
+    <!-- Cast arc 1 -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M40,66A18,18 0,0 1,68 66" />
+    <!-- Cast arc 2 -->
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.5" android:strokeLineCap="round"
+        android:pathData="M46,66A12,12 0,0 1,62 66" />
+    <!-- Cast dot -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M52,64a3,3 0,1 0,4 0a3,3 0,1 0,-4 0z" />
+    <path android:fillColor="#FF8A2BE2" android:pathData="M53,65a1.5,1.5 0,1 0,1 0a1.5,1.5 0,1 0,-1 0z" />
+</vector>

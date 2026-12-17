@@ -1,0 +1,40 @@
+flowchart TD
+  A["App Starts<br/>main()"] --> B["ConverterProvider created"]
+  B --> C["HomeScreen with LinkInputField"]
+
+  C --> D["User pastes YouTube URL"]
+  D --> E["ConverterProvider.analyzeUrl(url)"]
+  E --> F{"isPlaylist(url)?"}
+
+  F -->|"Yes"| G["YouTubeService.getPlaylistInfo()"]
+  G --> H["Stream all videos from playlist"]
+  H --> I["Create ConversionJob for each track"]
+  I --> J["Show playlist header + track list"]
+
+  F -->|"No"| K["YouTubeService.getTrackInfo()"]
+  K --> L["Show single TrackInfo card"]
+
+  J --> M["User taps CONVERT TO AAC"]
+  L --> M
+
+  M --> N["ConverterProvider.startConversion()"]
+  N --> O["Request storage permission"]
+  O --> P{"Permission granted?"}
+  P -->|"No"| Q["Show error message"]
+  P -->|"Yes"| R["Loop through jobs"]
+
+  R --> S["ConversionService.downloadThumbnail()"]
+  S --> T["Status: downloading"]
+  T --> U["YouTubeService.getBestAudioStream()"]
+  U --> V["YouTubeService.downloadAudioStream()"]
+  V --> W["Progress: 0% to 30%"]
+  W --> X["Status: converting"]
+  X --> Y["ConversionService.convertToAac()<br/>via native platform channel"]
+  Y --> Z["Progress: 30% to 100%"]
+  Z --> AA["Status: completed<br/>outputPath = .m4a file"]
+  AA --> AB["Delete temp audio file"]
+
+  AB --> AC{"More jobs?"}
+  AC -->|"Yes"| R
+  AC -->|"No"| AD["Show completed/failed summary"]
+  AD --> AE["User taps CONVERT MORE -> reset()"]

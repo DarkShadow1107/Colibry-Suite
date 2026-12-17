@@ -1,0 +1,114 @@
+---
+title: Zenith Player - Use Case Diagram
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart LR
+  User(["User"])
+  System(["Android System
+(Notification)"])
+
+  subgraph PlayerUseCases["Use Cases"]
+    %% Library Management
+    UC1["Add media files (system picker)"]
+    UC2["Add media folder (recursive scan)"]
+    UC3["Search tracks by title/artist"]
+    UC4["Sort library by title/artist/duration/date"]
+    UC5["View tracks list"]
+    UC6["View albums grid"]
+    UC7["View artists list"]
+    UC8["View folders tree"]
+    UC9["Toggle favorite on track"]
+    UC10["View favorites (Home tab)"]
+
+    %% Playback
+    UC11["Play track from library"]
+    UC12["Play/Pause toggle"]
+    UC13["Skip to next track"]
+    UC14["Skip to previous track"]
+    UC15["Seek by dragging timeline"]
+    UC16["Adjust volume"]
+    UC17["Adjust playback speed (0.25x-3x)"]
+    UC18["Toggle shuffle"]
+    UC19["Cycle loop mode (off/all/one)"]
+    UC20["Stop playback"]
+
+    %% Now Playing
+    UC21["View Now Playing screen"]
+    UC22["View album art disc"]
+    UC23["View video playback"]
+    UC24["View spectrum timeline (4 styles)"]
+
+    %% Playlists
+    UC25["Create playlist"]
+    UC26["Rename playlist"]
+    UC27["Delete playlist"]
+    UC28["Add track to playlist"]
+    UC29["Remove track from playlist"]
+
+    %% Settings
+    UC30["Change theme"]
+    UC31["Configure spectrum bars (4-160)"]
+    UC32["Configure spectrum style\n(bars/mirror/wave/dots)"]
+    UC33["Configure spectrum smoothing"]
+    UC34["Configure spectrum sensitivity"]
+    UC35["Toggle library persistence"]
+    UC36["Toggle crossfade"]
+  end
+
+  User --- UC1
+  User --- UC2
+  User --- UC3
+  User --- UC4
+  User --- UC5
+  User --- UC6
+  User --- UC7
+  User --- UC8
+  User --- UC9
+  User --- UC10
+  User --- UC11
+  User --- UC12
+  User --- UC13
+  User --- UC14
+  User --- UC15
+  User --- UC16
+  User --- UC17
+  User --- UC18
+  User --- UC19
+  User --- UC20
+  User --- UC21
+  User --- UC22
+  User --- UC23
+  User --- UC24
+  User --- UC25
+  User --- UC26
+  User --- UC27
+  User --- UC28
+  User --- UC29
+  User --- UC30
+  User --- UC31
+  User --- UC32
+  User --- UC33
+  User --- UC34
+  User --- UC35
+  User --- UC36
+
+  UC11 -.->|includes| UC12
+  UC11 -.->|includes| UC15
+  UC21 -.->|includes| UC24
+  UC1 -.->|includes| UC5
+  UC28 -.->|extends| UC25
+  UC26 -.->|extends| UC25
+  UC27 -.->|extends| UC25
+
+  System -->|"notification controls"| UC12
+  System -->|"notification controls"| UC13
+  System -->|"notification controls"| UC14
+  System -->|"notification controls"| UC20

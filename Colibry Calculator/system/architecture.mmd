@@ -1,0 +1,111 @@
+---
+title: Zenith Calculator - High-Level Architecture
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TB
+  subgraph App["App Layer"]
+    main["main.dart\nMultiProvider"]
+    app["ZenithCalcApp\nMaterialApp"]
+    shell["_MainShell\nResponsive Sidebar/Navbar"]
+  end
+
+  subgraph Providers["Providers (ChangeNotifier)"]
+    CP["CalculatorProvider\nExpression, Result, History\nMode, Converter, Memory"]
+    TS["ThemeSettings\nCurrent theme\nPersisted via SettingsService"]
+  end
+
+  subgraph Models["Data Models"]
+    CHE["CalcHistoryEntry\nid, expression, result, timestamp"]
+    UC["UnitConversionData\n9 categories × units\nStatic convert() method"]
+    UI["UnitInfo\nname, symbol, toBase"]
+  end
+
+  subgraph Services["Services"]
+    SS["SettingsService\nSharedPreferences\nTheme, History, Memory, Mode"]
+  end
+
+  subgraph UI_Screens["Screens"]
+    HS["HomeScreen\nStandard Calculator"]
+    SCS["ScientificScreen\nTrig, Log, Constants"]
+    CVS["ConverterScreen\nUnit Conversion"]
+    SHS["SettingsSheet\nTheme picker"]
+  end
+
+  subgraph UI_Widgets["Widgets"]
+    CB["CalculatorButton\nGlassmorphic + accent styles"]
+    ND["NumberDisplay\nExpression + Result"]
+    HP["HistoryPanel\nBottom sheet"]
+    GC["GlassContainer\nBackdropFilter"]
+    AGB["AnimatedGradientBg\nCustomPainter"]
+    TSS["ThemeSelectorSheet"]
+  end
+
+  subgraph Theme["Theme"]
+    GC2["GlassColors\nStatic + per-theme"]
+    TT["GlassTextStyles\nGoogleFonts Outfit"]
+    ZTC["ZenithThemeColors\nBackground, Primary,\nSecondary, Tertiary"]
+    AT["GlassTheme\nThemedata"]
+  end
+
+  app --> shell
+  shell --> HS
+  shell --> SCS
+  shell --> CVS
+  shell --> SHS
+
+  main --> CP
+  main --> TS
+
+  CP --> CHE
+  CP --> UC
+  UC --> UI
+  CP --> SS
+
+  TS --> SS
+  TS --> ZTC
+
+  HS --> CP
+  HS --> TS
+  HS --> CB
+  HS --> ND
+  HS --> HP
+  HS --> GC
+  HS --> AGB
+
+  SCS --> CP
+  SCS --> TS
+  SCS --> CB
+  SCS --> ND
+  SCS --> HP
+
+  CVS --> CP
+  CVS --> TS
+  CVS --> UC
+
+  SHS --> TS
+  SHS --> TSS
+  SHS --> GC
+
+  %% Theme wiring
+  HS --> ZTC
+  HS --> GC2
+  HS --> TT
+  HS --> AT
+
+  subgraph CalculatorModes["Calculator Modes"]
+    STD["Standard\nBasic arithmetic\nMemory (MC/MR/M+/M-)\nHistory"]
+    SCI["Scientific\nsin/cos/tan/asin/acos/atan\nlog/ln/sqrt/factorial\nConstants π/e\nParentheses"]
+    CNV["Converter\n9 unit categories\nFrom/To unit selection\nSwap button"]
+  end
+
+  CP --> STD
+  CP --> SCI
+  CP --> CNV

@@ -1,0 +1,34 @@
+sequenceDiagram
+  actor User
+  participant MainShell
+  participant StopwatchScreen
+  participant StopwatchProvider
+  participant Timer
+
+  User->>MainShell: Tap Stopwatch tab
+  MainShell->>StopwatchScreen: show screen
+
+  User->>StopwatchScreen: Tap Start
+  StopwatchScreen->>StopwatchProvider: start()
+  StopwatchProvider-->>StopwatchScreen: notifyListeners()
+
+  loop Every 50ms
+    Timer->>StopwatchProvider: tick(50ms)
+    StopwatchProvider->>StopwatchProvider: _elapsed += delta
+    StopwatchProvider-->>StopwatchScreen: notifyListeners()
+    StopwatchScreen->>StopwatchScreen: Update display
+  end
+
+  User->>StopwatchScreen: Tap Lap
+  StopwatchScreen->>StopwatchProvider: lap()
+  StopwatchProvider->>StopwatchProvider: Create LapTime, add to _laps
+  StopwatchProvider-->>StopwatchScreen: notifyListeners()
+  StopwatchScreen->>StopwatchScreen: Show lap in list
+
+  User->>StopwatchScreen: Tap Stop
+  StopwatchScreen->>StopwatchProvider: stop()
+  StopwatchProvider-->>StopwatchScreen: notifyListeners()
+
+  User->>StopwatchScreen: Tap Reset
+  StopwatchScreen->>StopwatchProvider: reset()
+  StopwatchProvider-->>StopwatchScreen: notifyListeners()

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mirror_background">#0F071D</color>
+    <color name="mirror_surface">#1A1033</color>
+    <color name="mirror_accent">#00E5FF</color>
+    <color name="mirror_accent_secondary">#8A2BE2</color>
+    <color name="ic_launcher_background">#0F071D</color>
+</resources>

@@ -1,0 +1,39 @@
+sequenceDiagram
+  actor User
+  participant HomeScreen
+  participant CalendarProvider
+  participant EventProvider
+  participant CalendarStorageService
+
+  User->>HomeScreen: Tap + FAB to add event
+  HomeScreen->>HomeScreen: Show EventFormSheet
+
+  User->>EventFormSheet: Fill title, date, category, recurrence
+  User->>EventFormSheet: Tap Save
+  EventFormSheet->>EventProvider: addEvent(event)
+  EventProvider->>CalendarStorageService: saveEvents(events)
+  CalendarStorageService-->>EventProvider: saved
+  EventProvider-->>HomeScreen: notifyListeners()
+
+  HomeScreen->>HomeScreen: Rebuild UI with new event
+
+  User->>HomeScreen: Tap on event card
+  HomeScreen->>HomeScreen: Show EventDetailSheet
+  User->>EventDetailSheet: Tap Edit
+  EventDetailSheet->>EventProvider: getEventById(id)
+  EventProvider-->>EventDetailSheet: return event
+  EventDetailSheet->>HomeScreen: open EventFormSheet with event
+  User->>EventFormSheet: Modify fields, tap Save
+  EventFormSheet->>EventProvider: updateEvent(updated)
+  EventProvider->>CalendarStorageService: saveEvents(events)
+  EventProvider-->>HomeScreen: notifyListeners()
+
+  User->>HomeScreen: Switch to month view
+  HomeScreen->>CalendarProvider: setViewMode(month)
+  CalendarProvider-->>HomeScreen: notifyListeners()
+  HomeScreen->>HomeScreen: Rebuild with MonthGridCalendar
+
+  User->>HomeScreen: Tap navigation back
+  HomeScreen->>CalendarProvider: goToPreviousMonth()
+  CalendarProvider-->>HomeScreen: notifyListeners()
+  HomeScreen->>HomeScreen: Rebuild with new focusedDate

@@ -1,0 +1,59 @@
+flowchart TD
+    Start(["App launched"]) --> LoadData["Load settings + notes + folders<br/>→ NotesProvider.load()<br/>→ FoldersProvider.load()"]
+
+    LoadData --> RenderList{"View mode?"}
+    RenderList -->|"List"| ShowList["Show stacked NoteCards<br/>(title, preview, date, labels,<br/>pinned section first)"]
+    RenderList -->|"Grid"| ShowGrid["Show 2-column NoteCard grid"]
+
+    ShowList --> UserAction{"User action?"}
+    ShowGrid --> UserAction
+
+    UserAction -->|"Tap FAB"| CreateNote["Open EditorScreen (new)"]
+    UserAction -->|"Tap note"| EditNote["Open EditorScreen (existing)"]
+
+    CreateNote --> EditLoop["Edit note content"]
+    EditNote --> EditLoop
+
+    EditLoop --> AutoSave{"Auto-save timer<br/>(5s elapsed?)"}
+    AutoSave -->|"Yes"| SaveNote["_save()<br/>→ NotesProvider.createNote/updateNote()<br/>→ NotesService.saveNotes()<br/>→ SharedPreferences"]
+    AutoSave -->|"No"| EditLoop
+
+    SaveNote --> EditLoop
+
+    EditLoop --> EditorAction{"Action?"}
+    EditorAction -->|"Back"| CloseEditor["dispose() → final _save()"]
+    EditorAction -->|"Add checklist item"| AddItem["addChecklistItem()"]
+    EditorAction -->|"Toggle item"| ToggleItem["toggleChecklistItem()"]
+    EditorAction -->|"Change color"| PickColor["Select from 8 colors"]
+    EditorAction -->|"Add label"| AddLabel["Type label text"]
+    EditorAction -->|"Change folder"| SelectFolder["Pick folder"]
+    AddItem --> EditLoop
+    ToggleItem --> EditLoop
+    PickColor --> EditLoop
+    AddLabel --> EditLoop
+    SelectFolder --> EditLoop
+
+    CloseEditor --> Refresh["Back to HomeScreen<br/>→ re-render note list"]
+
+    UserAction -->|"Long press"| MultiSelect["Multi-select mode"]
+    MultiSelect --> BulkAction{"Bulk action?"}
+    BulkAction -->|"Pin"| BulkPin["bulkPin() → isPinned=true"]
+    BulkAction -->|"Archive"| BulkArch["bulkArchive() → isArchived=true"]
+    BulkAction -->|"Delete"| BulkDel["bulkDelete() → isTrashed=true"]
+    BulkPin --> Refresh
+    BulkArch --> Refresh
+    BulkDel --> Refresh
+
+    UserAction -->|"Search"| Search["searchNotes()<br/>→ filter by title/content"]
+    Search --> ShowList
+
+    UserAction -->|"Filter folder"| FilterFolder["Tap folder chip<br/>→ setFolder(folderId)"]
+    FilterFolder --> ShowList
+
+    UserAction -->|"Sort"| ChangeSort["setSortMode()<br/>→ toggleSortAscending()"]
+    ChangeSort --> ShowList
+
+    UserAction -->|"Bottom nav"| SwitchNav{"Tab?"}
+    SwitchNav -->|"Folders"| FolderMgmt["Manage folders<br/>(create, rename, delete)"]
+    SwitchNav -->|"Labels"| LabelFilter["Filter by label"]
+    SwitchNav -->|"Trash"| TrashMgmt["View trashed notes<br/>→ restore or permanent delete"]

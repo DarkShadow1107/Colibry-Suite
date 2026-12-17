@@ -1,0 +1,195 @@
+# Colibry Suite
+
+A collection of premium Android applications built with Flutter, united by a shared design language: **dark, glassmorphic, and neon-accented**.
+
+Colibry Suite reimagines everyday mobile utilities with a cohesive visual identity inspired by Apple's Liquid Glass, Windows 11 Acrylic, and cyberpunk aesthetics.
+
+The current suite contains **19 apps**, including Island, the native Android Colibry Desktop workspace/casting app, Colibry Watch with its Wear OS companion, the Wear OS Files app and Colibry Health. [Colibry Center](Colibry%20Center/PLAN.md) is a proposal for managing the suite from GitHub Releases.
+
+The authoritative release registry is [`apps.json`](./apps.json). It defines the 19 apps, Colibry project folders, shared version `0.95.0+95`, and expected split APK ABIs. See [`RELEASE.md`](./RELEASE.md) for validation, artifact, and signing gates.
+
+---
+
+## Apps
+
+| App | Description | Folder |
+|-----|-------------|--------|
+| **Colibry Calculator** | Standard, scientific, converter, and history modes | `Colibry Calculator/` |
+| **Colibry Calendar** | Day/week/month views with events and recurrence | `Colibry Calendar/` |
+| **Colibry Browser** | Gecko-based browser with a Safari-style start page | `Colibry Browser/` |
+| **Colibry Clock** | World clock, alarms, stopwatch, and timer | `Colibry Clock/` |
+| **Colibry Files** | File manager with browsing, search, storage analysis, trash and network locations | `Colibry Files/` |
+| **Colibry Files WearOS** | Wear OS file manager with APK install, FTP server and FTP client | `Colibry Files WearOS/` |
+| **Colibry Game Center** | Offline arcade hub with 11 games, including all Phone games | `Colibry Game Center/` |
+| **Colibry Gallery** | Photo/video gallery with albums, timeline, editing | `Colibry Gallery/` |
+| **Colibry Health** | Fitness, heart rate, sleep, nutrition, body, cycle and mindfulness tracking | `Colibry Health/` |
+| **Colibry Island** | Dynamic-Island style live activities: notifications with reply, media with lyrics, calls, navigation, payments, timers, downloads, charging, hotspot, recording, flashlight and system events | `Colibry Island/` |
+| **Colibry Keyboard** | Local-first keyboard with themes, suggestions and clipboard history | `Colibry Keyboard/` |
+| **Colibry Desktop** | External-display workspace and consent-based screen casting | `Colibry Desktop/` |
+| **Colibry Notes** | Note-taking with rich text, folders, checklists | `Colibry Notes/` |
+| **Colibry Password Manager** | Local-first encrypted vault with generator and security health | `Colibry Password Manager/` |
+| **Colibry PDF** | Android PDF reader with persistent viewing settings | `Colibry PDF/` |
+| **Colibry Player** | Universal media player with spectrum timeline | `Colibry Player/` |
+| **Colibry Phone** | Contacts, call log, speed dial, and call alerts | `Colibry Phone/` |
+| **Colibry Weather** | Weather forecasts with animated visualizations | `Colibry Weather/` |
+| **Colibry Watch** | Ten animated watch faces for phone and Wear OS, with phone-to-watch sync | `Colibry Watch/` |
+
+Android IDs use `com.colibry.*`, while launchers show short names such as **Files**.
+Apps whose IDs changed install separately: restore Trash and export local data
+from the previous installation before removing it. Audio and Converter live in
+`deprecated/` and are excluded from the build menu.
+
+---
+
+## Design Language
+
+All Colibry apps share a unified design system defined in [`DESIGN_LANGUAGE.md`](./DESIGN_LANGUAGE.md):
+
+- **Frosted glass surfaces** with translucent layers and hairline borders
+- **Neon accent colors** (cyan, purple, pink, green, orange) on dark backgrounds
+- **Soft motion** with fade + slide animations (no bounces or rotations)
+- **Animated gradient backgrounds** with orbiting color blobs
+- **Outfit typeface** for clean, geometric typography
+
+### Themes
+
+Every app ships with **5 built-in themes**:
+
+| Theme | Vibe |
+|-------|------|
+| **Midnight Aurora** | Purple / aqua / pink — neon city night |
+| **Emerald Abyss** | Emerald / mint / lime — deep jungle |
+| **Solar Flare** | Burnt orange / orange / gold — sunset on metal |
+| **Cyberpunk Neon** | Hot pink / aqua / yellow — vaporwave |
+| **Nothing Phone** | Red / white / black — minimalist dark |
+
+---
+## Tech Stack
+
+- **Framework:** Flutter 3.38.5 (Dart 3.10.4; pinned by [`.fvmrc`](./.fvmrc))
+- **Platform:** Android (minSdk 26, targetSdk 36)
+- **State management:** Provider
+- **Persistence:** SharedPreferences
+- **Animations:** flutter_animate
+- **Icons:** Lucide Icons
+- **Typography:** Google Fonts (Outfit)
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Flutter SDK 3.38.5 (FVM reads the root `.fvmrc`)
+- Android SDK (compileSdk 36, NDK 28.2+)
+- Java JDK 17+
+- For Colibry Watch: a Wear OS watch or emulator (API 30+) paired with the phone for face sync
+
+### Building an App
+
+```bash
+cd "Colibry Calculator"
+flutter pub get
+flutter build apk
+```
+
+Each app is a standalone Flutter project. Navigate into any app folder and build independently. Colibry Watch is a native Gradle project with a phone module, a Wear OS module and a shared renderer; `./build_all.ps1` builds all three and keeps the Wear APK beside the phone splits. For a validated batch release run, use `./build_all.ps1`; it requires the documented private signing hook and never treats stale APKs as current artifacts. Add `-CollectAbis armeabi-v7a,arm64-v8a,x86_64` to collect every split. Desktop builds package the vendored pinned ARM64 Fedora runtime; pass `-FedoraRuntimeCheckout <path>` to use a different checkout, or `-SkipFedoraRuntime` for a diagnostic build. See [`RELEASE.md`](./RELEASE.md).
+
+### Running
+
+```bash
+cd "Colibry Calculator"
+flutter run
+```
+
+---
+
+## Architecture
+
+Each app follows a consistent architecture:
+
+```
+lib/
+  main.dart              # Entry point with MultiProvider setup
+  icons/
+    icon.svg             # App icon source
+    icon_*.png           # Generated PNG icons
+  models/                # Data classes
+  providers/             # State management (ChangeNotifier)
+  services/              # Business logic and persistence
+  ui/
+    theme/
+      colors.dart        # GlassColors, ZenithThemeColors
+      text_styles.dart   # GlassTextStyles
+      app_theme.dart     # GlassTheme
+    widgets/             # Reusable components
+      animated_gradient_bg.dart
+      glass_container.dart
+      theme_selector_sheet.dart
+    screens/             # App screens
+```
+
+---
+
+## Diagrams
+
+Each app includes system diagrams in `system/` folder (`.mmd` format, convert to `.svg` with Mermaid CLI):
+
+| Diagram | Description |
+|---------|-------------|
+| `system/architecture.svg` | Component architecture showing Models, Providers, Services, UI layers |
+| `system/how_it_works.svg` | End-to-end flow of the core feature |
+| `system/use_cases.svg` | Use case diagram with actors and interactions |
+| `system/interaction.svg` | Sequence diagram of a key user flow |
+| `system/state.svg` | State machine for main stateful components |
+| `system/activity.svg` | Activity flowchart for primary workflow |
+
+The suite-level `system/zenith_suite_architecture.svg` shows how all apps relate to the shared design system.
+
+---
+
+## Project Structure
+
+```
+Zenith/
+  DESIGN_LANGUAGE.md       # Shared design system specification
+  README.md                # This file
+  RELEASE.md               # Release validation and signing gates
+  apps.json                # Authoritative included-app registry
+  .fvmrc                   # Pinned Flutter toolchain
+  LICENSE                  # License file
+  packages/zenith_ui/      # Shared theme, widgets, and motion foundation
+  deprecated/Colibry Audio/            # Audio equalizer
+  Colibry Browser/          # Gecko privacy browser
+  Colibry Calculator/       # Standard, scientific, converter, and history modes
+  Colibry Calendar/         # Day/week/month views with events and recurrence
+  Colibry Clock/            # World clock, alarms, stopwatch, and timer
+  deprecated/Colibry Converter/        # YouTube to AAC converter
+  Colibry Files/             # File manager
+  Colibry Game Center/      # Offline arcade hub
+  Colibry Gallery/          # Photo/video gallery
+  Colibry Keyboard/         # Local-first keyboard
+  Colibry Center/           # Plan only
+  Colibry Desktop/           # Colibry Desktop: native Android workspace and screen casting
+  Colibry Notes/             # Note-taking app
+  Colibry Password Manager/ # Encrypted password vault
+  Colibry PDF/               # PDF reader
+  Colibry Player/            # Media player
+  Colibry Phone/             # Contacts and call log
+  Colibry Weather/           # Weather app
+```
+
+---
+
+## License
+
+This project is licensed under a custom license. See [LICENSE](./LICENSE) for details.
+
+---
+
+## Acknowledgments
+
+- **Design inspiration:** Apple Liquid Glass, Windows 11 Acrylic, Cyberpunk 2077, Nothing Phone
+- **Flutter team** for the framework
+- **Lucide** for the icon set
+- **Google Fonts** for the Outfit typeface

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#1A0A2E"/>
+      <stop offset="65%" stop-color="#0F071D"/>
+      <stop offset="100%" stop-color="#05030A"/>
+    </radialGradient>
+    <linearGradient id="folderBody" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="20%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="folderTab" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.08"/>
+    </linearGradient>
+    <linearGradient id="folderFront" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#8A2BE2" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#00FFE0" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="topGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="14%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+    <filter id="glowCyan" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="dropShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+
+  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
+
+  <g filter="url(#dropShadow)">
+    <rect x="100" y="160" width="312" height="220" rx="28" fill="url(#folderBody)" stroke="#ffffff" stroke-opacity="0.16" stroke-width="1.5"/>
+    <path d="M100 188 Q100 160 128 160 L210 160 L230 138 Q234 134 240 134 L280 134 Q286 134 286 140 L286 160 L384 160 Q412 160 412 188" fill="url(#folderTab)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+    <rect x="100" y="160" width="312" height="30" rx="28" fill="url(#topGlow)"/>
+  </g>
+
+  <rect x="118" y="210" width="276" height="150" rx="18" fill="url(#folderFront)" stroke="#00FFE0" stroke-opacity="0.25" stroke-width="1.2"/>
+
+  <rect x="150" y="246" width="100" height="8" rx="4" fill="#00FFE0" fill-opacity="0.6" filter="url(#glowCyan)"/>
+  <rect x="150" y="266" width="160" height="6" rx="3" fill="#ffffff" fill-opacity="0.18"/>
+  <rect x="150" y="282" width="130" height="6" rx="3" fill="#ffffff" fill-opacity="0.12"/>
+  <rect x="150" y="298" width="180" height="6" rx="3" fill="#ffffff" fill-opacity="0.10"/>
+
+  <circle cx="340" cy="310" r="22" fill="#8A2BE2" fill-opacity="0.20" stroke="#8A2BE2" stroke-opacity="0.50" stroke-width="1.5"/>
+  <path d="M332 310 L338 316 L350 304" stroke="#00FFE0" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none" filter="url(#glowCyan)"/>
+</svg>

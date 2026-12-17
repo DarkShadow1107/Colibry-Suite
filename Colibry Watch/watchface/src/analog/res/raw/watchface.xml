@@ -1,0 +1,89 @@
+<?xml version="1.0"?>
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="ANALOG"/>
+  <Scene backgroundColor="#ff0f0714">
+    <Variant mode="AMBIENT" target="backgroundColor" value="#ff000000"/>
+    <PartDraw x="10" y="10" width="430" height="430" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="430" height="430" cornerRadiusX="215" cornerRadiusY="215">
+        <Fill color="#ff1a1226"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="25" y="25" width="400" height="400" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="400" height="400" cornerRadiusX="200" cornerRadiusY="200">
+        <Fill color="#ff0f0714"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="223" y="37" width="4" height="20" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="20" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#ccffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="312" y="65" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="377" y="130" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="401" y="215" width="4" height="20" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="20" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#ccffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="377" y="308" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="312" y="373" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="223" y="393" width="4" height="20" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="20" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#ccffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="134" y="373" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="69" y="308" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="45" y="215" width="4" height="20" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="20" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#ccffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="69" y="130" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="134" y="65" width="4" height="12" pivotX="0.5" pivotY="0.5" alpha="255">
+      <RoundRectangle x="0" y="0" width="4" height="12" cornerRadiusX="2" cornerRadiusY="2">
+        <Fill color="#55ffffff"/>
+      </RoundRectangle>
+    </PartDraw>
+    <AnalogClock x="0" y="0" width="450" height="450">
+      <HourHand resource="hour_hand" x="215" y="55" width="20" height="190" pivotX="0.5" pivotY="0.921" />
+      <MinuteHand resource="minute_hand" x="217" y="25" width="16" height="220" pivotX="0.5" pivotY="0.9" />
+      <SecondHand resource="second_hand" x="221" y="5" width="8" height="245" pivotX="0.5" pivotY="0.857" tintColor="#ffff2e93" />
+    </AnalogClock>
+    <PartText x="140" y="320" width="170" height="24" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Text align="CENTER" ellipsis="FALSE">
+        <Font family="SYNC_TO_DEVICE" size="14" weight="BOLD" slant="NORMAL" color="#99ffffff">HERITAGE</Font>
+      </Text>
+    </PartText>
+  </Scene>
+</WatchFace>

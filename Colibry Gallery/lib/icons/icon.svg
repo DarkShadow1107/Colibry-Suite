@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="75%">
+      <stop offset="0%" stop-color="#1A0A2E"/>
+      <stop offset="65%" stop-color="#0F071D"/>
+      <stop offset="100%" stop-color="#05030A"/>
+    </radialGradient>
+    <linearGradient id="bodyFace" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="20%" stop-color="#ffffff" stop-opacity="0.06"/>
+      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.10"/>
+    </linearGradient>
+    <linearGradient id="topGlow" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.30"/>
+      <stop offset="14%" stop-color="#ffffff" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+    </linearGradient>
+    <linearGradient id="img1Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8A2BE2" stop-opacity="0.40"/>
+      <stop offset="100%" stop-color="#FF2E93" stop-opacity="0.20"/>
+    </linearGradient>
+    <linearGradient id="img2Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00FFE0" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#00A86B" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="img3Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFA500" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#FF2E93" stop-opacity="0.15"/>
+    </linearGradient>
+    <filter id="glowCyan" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="2" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="dropShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="0" dy="12" stdDeviation="14" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+    <clipPath id="frame1"><rect x="104" y="120" width="140" height="130" rx="18"/></clipPath>
+    <clipPath id="frame2"><rect x="256" y="120" width="152" height="130" rx="18"/></clipPath>
+    <clipPath id="frame3"><rect x="104" y="262" width="304" height="130" rx="18"/></clipPath>
+  </defs>
+
+  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
+
+  <g filter="url(#dropShadow)">
+    <rect x="104" y="120" width="140" height="130" rx="18" fill="url(#img1Grad)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+    <g clip-path="url(#frame1)">
+      <circle cx="145" cy="165" r="18" fill="#FFCC00" fill-opacity="0.50"/>
+      <path d="M104 220 L150 185 L185 210 L210 190 L244 220 L244 250 L104 250Z" fill="#00A86B" fill-opacity="0.35"/>
+    </g>
+    <rect x="104" y="120" width="140" height="22" rx="18" fill="url(#topGlow)"/>
+  </g>
+
+  <g filter="url(#dropShadow)">
+    <rect x="256" y="120" width="152" height="130" rx="18" fill="url(#img2Grad)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+    <g clip-path="url(#frame2)">
+      <circle cx="310" cy="170" r="22" fill="#8A2BE2" fill-opacity="0.40"/>
+      <circle cx="360" cy="190" r="14" fill="#00FFE0" fill-opacity="0.30"/>
+      <rect x="256" y="210" width="152" height="40" fill="#0F071D" fill-opacity="0.30"/>
+    </g>
+    <rect x="256" y="120" width="152" height="22" rx="18" fill="url(#topGlow)"/>
+  </g>
+
+  <g filter="url(#dropShadow)">
+    <rect x="104" y="262" width="304" height="130" rx="18" fill="url(#img3Grad)" stroke="#ffffff" stroke-opacity="0.14" stroke-width="1.2"/>
+    <g clip-path="url(#frame3)">
+      <path d="M104 350 L170 300 L230 330 L300 290 L370 320 L408 300 L408 392 L104 392Z" fill="#D43F00" fill-opacity="0.25"/>
+      <circle cx="360" cy="295" r="16" fill="#FFCC00" fill-opacity="0.40"/>
+    </g>
+    <rect x="104" y="262" width="304" height="22" rx="18" fill="url(#topGlow)"/>
+  </g>
+
+  <circle cx="378" cy="370" r="22" fill="#8A2BE2" fill-opacity="0.25" stroke="#00FFE0" stroke-opacity="0.50" stroke-width="1.5"/>
+  <path d="M370 370 L386 370 M378 362 L378 378" stroke="#00FFE0" stroke-width="2.5" stroke-linecap="round" filter="url(#glowCyan)"/>
+</svg>

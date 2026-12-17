@@ -1,0 +1,36 @@
+stateDiagram-v2
+  [*] --> Idle : App starts
+
+  state ConverterProvider {
+    [*] --> Idle
+    Idle --> Analyzing : analyzeUrl(url)
+    Analyzing --> PlaylistLoaded : isPlaylist true, success
+    Analyzing --> SingleLoaded : isPlaylist false, success
+    Analyzing --> Error : failure
+    PlaylistLoaded --> Idle : reset()
+    SingleLoaded --> Idle : reset()
+    PlaylistLoaded --> Converting : startConversion()
+    SingleLoaded --> Converting : startConversion()
+    Error --> Idle : reset()
+  }
+
+  state ConversionJob {
+    [*] --> Pending
+    Pending --> Downloading : startConversion() loop
+    Downloading --> Downloading : download audio stream progress
+    Downloading --> Converting : download complete
+    Converting --> Converting : native FFmpeg conversion progress
+    Converting --> Completed : success, output file ready
+    Converting --> Failed : exception thrown
+    Completed --> [*]
+    Failed --> [*]
+  }
+
+  state Converting {
+    Idle --> PermissionRequest : startConversion()
+    PermissionRequest --> ConvertingLoop : permission granted
+    Idle --> PermissionRequest : startConversion()
+    PermissionRequest --> Error : permission denied
+    ConvertingLoop --> Completed : all jobs done
+    ConvertingLoop --> Error : any job fails
+  }

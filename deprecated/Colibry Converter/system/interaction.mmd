@@ -1,0 +1,55 @@
+sequenceDiagram
+  actor User
+  participant HomeScreen
+  participant ConverterProvider
+  participant YouTubeService
+  participant ConversionService
+  participant FileSystem
+
+  User->>HomeScreen: Paste YouTube URL
+  HomeScreen->>ConverterProvider: analyzeUrl(url)
+
+  ConverterProvider->>YouTubeService: isPlaylist(url)
+  alt Is playlist
+    YouTubeService-->>ConverterProvider: true
+    ConverterProvider->>YouTubeService: getPlaylistInfo(url, onProgress)
+    loop Stream videos
+      YouTubeService-->>ConverterProvider: onProgress(loaded, total)
+      ConverterProvider-->>HomeScreen: notifyListeners()
+    end
+    YouTubeService-->>ConverterProvider: PlaylistInfo with tracks
+  else Single video
+    YouTubeService-->>ConverterProvider: false
+    ConverterProvider->>YouTubeService: getTrackInfo(url)
+    YouTubeService-->>ConverterProvider: TrackInfo
+  end
+
+  ConverterProvider-->>HomeScreen: notifyListeners()
+  HomeScreen->>HomeScreen: Show track/playlist info
+
+  User->>HomeScreen: Tap CONVERT TO AAC
+  HomeScreen->>ConverterProvider: startConversion()
+
+  ConverterProvider->>ConverterProvider: _requestPermissions()
+  ConverterProvider->>ConversionService: downloadThumbnail(url)
+  ConversionService-->>ConverterProvider: thumbnailPath
+
+  ConverterProvider->>YouTubeService: getBestAudioStream(videoId)
+  YouTubeService-->>ConverterProvider: AudioOnlyStreamInfo
+
+  ConverterProvider->>YouTubeService: downloadAudioStream(videoId, tempPath, onProgress)
+  loop Download chunks
+    YouTubeService-->>ConverterProvider: onProgress(downloaded, total)
+    ConverterProvider-->>HomeScreen: notifyListeners()
+  end
+  YouTubeService-->>ConverterProvider: temp audio file saved
+
+  ConverterProvider->>ConversionService: convertToAac(track, audioPath, thumbnailPath, onProgress)
+  loop FFmpeg conversion
+    ConversionService-->>ConverterProvider: onProgress(0.3..1.0)
+    ConverterProvider-->>HomeScreen: notifyListeners()
+  end
+  ConversionService-->>ConverterProvider: outputPath (.m4a)
+
+  ConverterProvider->>FileSystem: delete temp audio file
+  ConverterProvider-->>HomeScreen: notifyListeners()

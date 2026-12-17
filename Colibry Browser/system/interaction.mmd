@@ -1,0 +1,17 @@
+sequenceDiagram
+  actor User
+  participant Menu as Menu
+  participant BS as BrowserScreen
+  participant TS as TabsScreen
+  participant TC as TabsController
+
+  User->>Menu: Open menu
+  User->>Menu: Tap "Tabs (n)"
+  Menu->>BS: Push TabsScreen
+  BS->>TS: showTabs()
+  TS->>TC: load
+  TC-->>TS: list of tabs
+  User->>TS: Tap tab
+  TS->>TC: activate(tabId)
+  TC-->>BS: active tab
+  BS->>User: Render new tab

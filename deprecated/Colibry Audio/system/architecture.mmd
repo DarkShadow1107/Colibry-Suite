@@ -1,0 +1,71 @@
+---
+title: Zenith Audio - High-Level Architecture
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TB
+  subgraph App["App Layer"]
+    main["main.dart\nChangeNotifierProvider"]
+    app["ZenithAudioApp\nMaterialApp"]
+  end
+
+  subgraph Engine["Engine Layer"]
+    AC["AudioController\nChangeNotifier"]
+    AEB["AudioEngineBindings\nDart FFI"]
+    CH["MethodChannel\ncom.zenithaudio/audio"]
+  end
+
+  subgraph UI_Screens["UI / Screens"]
+    HS["HomeScreen\nResponsive Layout"]
+    SD["_SettingsDialog\nModal"]
+    PS["_PresetSelectorWidget\nBottom Sheet"]
+  end
+
+  subgraph UI_Widgets["UI / Widgets"]
+    EQS["EqSlider\nVertical Band Slider"]
+    EQG["EqGraphWidget\nCurve + Fill"]
+    GC["GlassContainer\nBackdropFilter"]
+    AGB["AnimatedGradientBg\nCustomPainter"]
+    VIZ["VisualizerMock\nFFT Wave Painter"]
+  end
+
+  subgraph Theme["Theme"]
+    CT["GlassColors\nStatic Colors"]
+    TT["GlassTextStyles\nGoogleFonts Outfit"]
+    ZTC["ZenithThemeColors\nPer-Theme Colors"]
+    AT["GlassTheme\nThemedata"]
+  end
+
+  app --> HS
+  HS --> GC
+  HS --> EQS
+  HS --> EQG
+  HS --> AGB
+  HS --> VIZ
+
+  AC --> AEB
+  AC --> CH
+
+  %% Provider -> Controller
+  main -.-> AC
+  AGB -.->|Provider.watch| AC
+  HS -.->|Provider.watch| AC
+
+  %% Theme wiring
+  HS --> ZTC
+  HS --> CT
+  HS --> AT
+  HS --> TT
+  AT --> CT
+  AT --> TT
+
+  AEB -.->|Native libzenith_audio_engine.so| NativeEngine["C Audio Engine\nFFI Library"]
+  CH -.->|Android AudioEffect API| AndroidEffects["Android System
+Equalizer / Visualizer"]

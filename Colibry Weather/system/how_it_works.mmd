@@ -1,0 +1,37 @@
+flowchart TD
+  A["App Starts<br/>main()"] --> B["MultiProvider:<br/>ThemeSettings + WeatherProvider"]
+  B --> C["_AppInitializer calls<br/>WeatherProvider.initialize()"]
+
+  C --> D["Load saved settings:<br/>temp unit, wind unit,<br/>pressure unit"]
+  D --> E["Load saved locations<br/>from SharedPreferences"]
+
+  E --> F{"Saved locations exist?"}
+  F -->|"No"| G["LocationService.getCurrentLocation()"]
+  G --> H{"Success?"}
+  H -->|"Yes"| I["Use GPS location"]
+  H -->|"No"| J["Fallback: London, UK"]
+  I --> SAVE_LOC
+  J --> SAVE_LOC
+  F -->|"Yes"| SAVE_LOC["Save location list"]
+
+  SAVE_LOC --> REFRESH["WeatherProvider.refreshWeather()"]
+  REFRESH --> API["OpenMeteoApiService.fetchWeatherData()"]
+  API --> PARSE["Parse response into<br/>WeatherData + HourlyForecast<br/>+ DailyForecast"]
+  PARSE --> AQ["WeatherProvider.fetchAirQuality()"]
+  AQ --> AQ_API["OpenMeteoApiService.fetchAirQuality()"]
+  AQ_API --> AQ_PARSE["Parse AQI data<br/>european_aqi, pm2_5, etc."]
+  AQ_PARSE --> DISPLAY["HomeScreen renders:<br/>CurrentWeatherCard<br/>HourlyForecastRow<br/>DailyForecastTile<br/>WeatherDetailGrid<br/>AirQualityCard<br/>SunriseSunsetCard"]
+
+  DISPLAY --> USER{"User action"}
+  USER -->|"Pull to refresh"| REFRESH
+  USER -->|"Search city"| SEARCH["LocationSearchSheet"]
+  SEARCH --> GEO["OpenMeteoApiService.searchCities()"]
+  GEO --> SEL["User selects city"]
+  SEL --> ADD["WeatherProvider.addLocation()"]
+  ADD --> REFRESH
+  USER -->|"Switch location"| SWITCH["Switch location index"]
+  SWITCH --> REFRESH
+  USER -->|"Change units"| UNITS["Set temp/wind/pressure unit"]
+  UNITS --> SS["SettingsService saves"]
+  USER -->|"Change theme"| THEME["ThemeSelectorSheet"]
+  THEME --> TS["ThemeSettings.setTheme()"]

@@ -1,0 +1,42 @@
+flowchart TD
+    A["User opens app"] --> B["main() → runApp(ZenithFilesApp)"]
+    B --> C["MultiProvider creates<br/>ThemeSettings + FileProvider"]
+    C --> D["FilesHome.initState()<br/>addPostFrameCallback → _init()"]
+    D --> E["ThemeSettings.load()<br/>(reads SharedPreferences)"]
+    D --> F["FileProvider.loadSettings()<br/>(viewMode, sortMode, lastPath, favorites)"]
+
+    E --> G["_initialized = true"]
+    F --> G
+
+    G --> H["MaterialApp renders<br/>AnimatedGradientBg > HomeScreen"]
+    H --> I["FileProvider.navigateTo()<br/>reads Directory entries"]
+    I --> J["FileItem list displayed<br/>as ListView or GridView"]
+
+    J --> K{"User action?"}
+
+    K -->|"Tap directory"| L["navigateTo(path)<br/>add to history → refresh()"]
+    L --> I
+
+    K -->|"Tap file"| M["addToRecent(path)<br/>→ FileViewerScreen"]
+    M --> N["View properties<br/>Rename / Copy / Cut / Delete"]
+
+    K -->|"Long press"| O["startSelectionMode(path)"]
+    O --> P["Selection bar appears:<br/>Copy / Cut / Delete / Zip"]
+    P --> Q["copyToClipboard() or<br/>cutToClipboard()"]
+    Q --> R["Navigate to target dir"]
+    R --> S["pasteClipboard() →<br/>FileService.copy/move()"]
+    S --> T["refresh() → reload files"]
+
+    K -->|"Search"| U["search() filters in-memory<br/>or searchDeep() scans recursively"]
+    U --> J
+
+    K -->|"Create folder"| V["FileService.createFolder()"]
+    V --> T
+
+    K -->|"Sort/Filter"| W["setSortMode() / toggleHidden()"]
+    W --> J
+
+    K -->|"FAB → New"| X["_showCreateMenu()<br/>New Folder or New File"]
+    X --> V
+
+    K -->|"Bottom nav"| Y["Switch between:<br/>Browse / Categories /<br/>Storage / Recent / Favorites"]

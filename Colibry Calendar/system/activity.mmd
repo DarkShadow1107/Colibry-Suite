@@ -1,0 +1,57 @@
+flowchart TD
+  START(["User opens Calendar"])
+  START --> VIEW["HomeScreen displays<br/>current month grid"]
+
+  VIEW --> NAV{User action}
+
+  NAV --> NAV_DATE["Tap navigation arrows"]
+  NAV_DATE --> CP_NAV["CalendarProvider.goToMonth/Week/Day"]
+  CP_NAV --> REBUILD["UI rebuilds with new date"]
+
+  NAV --> TAP_DATE["Tap a date cell"]
+  TAP_DATE --> CP_SELECT["CalendarProvider.setSelectedDate"]
+  CP_SELECT --> EP_EVENTS["EventProvider.getEventsForDate()"]
+  EP_EVENTS --> SHOW_EVENTS["Events shown for that day"]
+
+  NAV --> ADD["Tap + FAB"]
+  ADD --> FORM["EventFormSheet opens<br/>with initialDate = selectedDate"]
+  FORM --> FILL{"User fills details"}
+  FILL --> TITLE["Enter title"]
+  TITLE --> CATEGORY["Pick category<br/>(work/personal/health/...)"]
+  CATEGORY --> DATE["Set start/end date & time"]
+  DATE --> ALLDAY{"All day?"}
+  ALLDAY -->|Yes| RECUR
+  ALLDAY -->|No| DATE
+  DATE --> RECUR{"Set recurrence?"}
+  RECUR -->|Yes| RECUR_RULE["Configure RecurrenceRule<br/>daily/weekly/monthly/yearly"]
+  RECUR_RULE --> SAVE
+  RECUR -->|No| SAVE
+
+  SAVE["Tap Save"]
+  SAVE --> EP_ADD["EventProvider.addEvent(event)"]
+  EP_ADD --> STORE["CalendarStorageService.saveEvents()"]
+  STORE --> DONE["UI rebuilds,<br/>new event visible"]
+
+  NAV --> TAP_EVENT["Tap existing event"]
+  TAP_EVENT --> DETAIL["EventDetailSheet shows<br/>title, time, location, category"]
+  DETAIL --> DETAIL_ACT{"Action"}
+  DETAIL_ACT -->|Edit| FORM2["Open EventFormSheet<br/>pre-filled"]
+  FORM2 --> FILL
+  DETAIL_ACT -->|Delete| EP_DEL["EventProvider.deleteEvent()"]
+  EP_DEL --> STORE
+  DETAIL_ACT -->|Dismiss| VIEW
+
+  REBUILD --> VIEW
+  SHOW_EVENTS --> VIEW
+  DONE --> VIEW
+
+  NAV --> VIEW_MODE["Change view mode"]
+  VIEW_MODE --> VM{"Select mode"}
+  VM -->|Month| MVM["CalendarViewMode.month<br/>MonthGridCalendar"]
+  VM -->|Week| WV["CalendarViewMode.week<br/>WeekView"]
+  VM -->|Day| DV["CalendarViewMode.day<br/>DayTimeline"]
+  VM -->|Agenda| AV["CalendarViewMode.agenda<br/>AgendaList"]
+  MVM --> VIEW
+  WV --> VIEW
+  DV --> VIEW
+  AV --> VIEW

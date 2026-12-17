@@ -1,0 +1,78 @@
+---
+title: Zenith Player - PlayerService State Machine
+---
+%%{
+  init: {
+    "state": {
+      "defaultTextColor": "#ffffff"
+    }
+  }
+}%%
+
+stateDiagram-v2
+    [*] --> Idle
+
+    state Idle {
+      [*] --> EmptyQueue
+      EmptyQueue --> QueueLoaded: setQueueAndPlay(tracks)
+      EmptyQueue --> EmptyQueue
+    }
+
+    state QueueLoaded {
+      [*] --> Paused
+      Paused --> Playing: play()
+      Playing --> Paused: pause()
+      Playing --> Playing: skipNext()
+      Playing --> Playing: skipPrevious()
+      Playing --> Playing: seek(position)
+      Playing --> Completed: stream completed\n(if loop=off)
+      Playing --> Playing: audio stream: position update
+      Playing --> Playing: audio stream: duration update
+      Paused --> Paused: seek(position)
+      Completed --> Playing: play() or skipNext()
+      Completed --> Paused: pause()
+    }
+
+    QueueLoaded --> Stopped: stop()
+    Stopped --> Idle
+
+    state Position {
+      [*] --> WithinTrack
+      WithinTrack --> NearEnd: position > 0 && skipPrevious
+      WithinTrack --> NearStart: position < 3s
+      NearStart --> PreviousTrack: skipPrevious()
+      PreviousTrack --> WithinTrack
+      NearEnd --> RestartTrack: seek(0)
+      RestartTrack --> WithinTrack
+    end
+
+    state ModeStates {
+      state LoopModes {
+        [*] --> LoopOff
+        LoopOff --> LoopAll: cycleLoopMode()
+        LoopAll --> LoopOne: cycleLoopMode()
+        LoopOne --> LoopOff: cycleLoopMode()
+      }
+
+      state Shuffle {
+        [*] --> ShuffleOff
+        ShuffleOff --> ShuffleOn: setShuffleEnabled(true)
+        ShuffleOn --> ShuffleOff: setShuffleEnabled(false)
+      end
+    }
+
+    QueueLoaded --> LoopModes
+    QueueLoaded --> Shuffle
+
+    note right of Playing
+      Stream listeners update
+      _position, _duration,
+      _isPlaying, _isBuffering
+      in real-time via media_kit
+    end note
+
+    note right of Completed
+      If loop=all: auto advance
+      If loop=one: restart current
+      If loop=off: stop
+    end note

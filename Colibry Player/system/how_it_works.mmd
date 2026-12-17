@@ -1,0 +1,102 @@
+---
+title: Zenith Player - How It Works (Play Music End-to-End)
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TD
+  Start(["User opens app"]) --> Bootstrap
+
+  subgraph Bootstrap["Startup"]
+    WFE["WidgetsFlutterBinding.ensureInitialized()"]
+    MK["MediaKit.ensureInitialized()"]
+    NS["NotificationService.init()"]
+    SETTINGS["SettingsService.load()\n→ SharedPreferences"]
+    PLAYER["PlayerService()\n→ media_kit Player\nWire streams"]
+    LIB["LibraryService.load()\n→ zenith_library.json"]
+    PLS["PlaylistService.load()\n→ zenith_playlists.json"]
+    ENGINE["SpectrumEngine(barCount, style)\n→ Allocate arrays\n→ Reseed based on settings"]
+    LAUNCH["ZenithPlayerApp → HomeShell"]
+  end
+
+  WFE --> MK --> NS
+  NS --> SETTINGS --> PLAYER
+  SETTINGS --> LIB --> PLS --> ENGINE --> LAUNCH
+
+  Bootstrap --> UserAddsMusic
+
+  subgraph UserAddsMusic["User adds music"]
+    direction TB
+    PICK["User taps + in TopBar"]
+    MENU["Bottom sheet:\nAdd folder / Add files"]
+    FILES["file_picker.platform.pickFiles()\nOR getDirectoryPath()"]
+    BUILD["_buildTrack() / _trackFromFile()"]
+    ENRICH["MetadataHelper.enrich(track)\n→ Id3Reader parses ID3v2\n→ Extract TIT2/TPE1/TALB/APIC\n→ Fallback: folder name = album\n→ Cover cache in system temp"]
+    ADD["library.addTracks(tracks)\n→ Skip duplicates\n→ Persist to zenith_library.json"]
+    PLAYQ["player.setQueueAndPlay(all tracks)"]
+
+    PICK --> MENU
+    MENU --> FILES
+    FILES --> BUILD
+    BUILD --> ENRICH
+    ENRICH --> ADD
+    ADD --> PLAYQ
+  end
+
+  UserAddsMusic --> Playback
+
+  subgraph Playback["Playback Engine"]
+    OPEN["_player.open(Playlist(medias))\n→ media_kit loads file"]
+    STREAMS["_wireStreams()\nListen to player.stream:"]
+
+    POS["position → _position"]
+    DUR["duration → _duration\nUpdate track.duration"]
+    PLAYING["playing → _isPlaying\nShow notification"]
+    BUF["buffering → _isBuffering"]
+    COMP["completed → auto-next/stop"]
+    PL["playlist.index → _index, _current"]
+    BITRATE["audioBitrate → _audioBitrate"]
+
+    OPEN --> STREAMS
+    STREAMS --> POS
+    STREAMS --> DUR
+    STREAMS --> PLAYING
+    STREAMS --> BUF
+    STREAMS --> COMP
+    STREAMS --> PL
+    STREAMS --> BITRATE
+  end
+
+  Playback --> Spectrums
+
+  subgraph Spectrums["Spectrum Engine & Timeline"]
+    TICKER["SpectrumTimeline\n→ Ticker.tick(dt)"]
+    ENGINE_TICK["SpectrumEngine.tick(dt)\n→ Clock advances\n→ Beat envelope calc\n→ Per-band amplitude:\n  slowOsc × fastOsc × baseLevel\n  × noise × sensitivity\n  + kick + highLift"]
+    PAINT["_SpectrumPainter\n→ bars/mirror/wave/dots\n→ Played vs unplayed colors\n→ Progress bar + playhead"]
+    SEEK["User drags timeline\n→ seek(Duration)"]
+
+    TICKER --> ENGINE_TICK
+    ENGINE_TICK --> PAINT
+    SEEK --> PLAYER
+  end
+
+  Playback --> Controls
+
+  subgraph Controls["Playback Controls"]
+    PLAYPAUSE["togglePlay() → play/pause"]
+    NEXT["skipNext()\n→ shuffle/linear\n→ loop all/one/off"]
+    PREV["skipPrevious()\n→ restart if >3s\n→ previous track"]
+    VOL["setVolume(0.0-1.0)"]
+    SPEED["setSpeed(0.25-3.0)"]
+    SHUFFLE["setShuffleEnabled()"]
+    LOOP["cycleLoopMode()\noff → all → one → off"]
+    STOP["stop() → dismiss notification"]
+  end
+
+  MusicStops(["Playback ends"]) --> DISMISS["NotificationService.dismiss()"]

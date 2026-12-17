@@ -1,0 +1,42 @@
+flowchart TB
+  subgraph UI["UI Layer"]
+    SC["Screens\nHomeScreen\nSettingsSheet"]
+    WD["Widgets\nMonthGridCalendar\nWeekView\nDayTimeline\nAgendaList\nEventFormSheet\nEventDetailSheet\nBottomNavCalendar\nCategoryPicker\nRecurrencePicker\nThemeSelectorSheet\nGlassContainer\nMiniCalendar\nEventCard"]
+  end
+
+  subgraph PR["Providers<br/>(ChangeNotifier)"]
+    CP["CalendarProvider\nselectedDate\nfocusedDate\nviewMode\nnavigation methods"]
+    EP["EventProvider\nevents list\nCRUD operations\nsample events"]
+    TS["ThemeSettings\nthemeIndex\ncurrentTheme"]
+  end
+
+  subgraph SV["Services"]
+    CSS["CalendarStorageService\nSharedPreferences\nload/save events JSON"]
+    SS["SettingsService\nSharedPreferences\nread/write theme index"]
+  end
+
+  subgraph MD["Models"]
+    CE["CalendarEvent\nid, title, desc\nstartDate, endDate\ncategory, recurrence\noccursOnDate()\ntoJson/fromJson"]
+    CVM["CalendarViewMode\nmonth, week\nday, agenda"]
+    EC["EventCategory\nwork, personal\nhealth, meeting\nbirthday, finance\ntravel, other"]
+    RR["RecurrenceRule\nfrequency, daysOfWeek\nendDate, maxOccurrences\noccursOnDate()"]
+  end
+
+  subgraph TH["Theme"]
+    CL["colors.dart\nZenithThemeColors"]
+    AT["app_theme.dart\nZenithAppTheme"]
+    TX["text_styles.dart"]
+  end
+
+  CP --> CVM
+  EP --> CE
+  EP --> EC
+  EP --> RR
+  EP --> CSS
+  TS --> SS
+  TS --> CL
+  SC --> WD
+  SC --> PR
+  WD --> PR
+  PR --> SV
+  PR --> MD

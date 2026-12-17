@@ -1,0 +1,72 @@
+<?xml version="1.0"?>
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL"/>
+  <Scene backgroundColor="#ff080312">
+    <Variant mode="AMBIENT" target="backgroundColor" value="#ff000000"/>
+    <PartDraw x="34" y="34" width="382" height="382" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="382" height="382" cornerRadiusX="191" cornerRadiusY="191">
+        <Fill color="#40ff00e0"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="49" y="49" width="352" height="352" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="352" height="352" cornerRadiusX="176" cornerRadiusY="176">
+        <Fill color="#ff080312"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="75" y="75" width="300" height="300" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="300" height="300" cornerRadiusX="150" cornerRadiusY="150">
+        <Fill color="#408a2be2"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="86" y="86" width="278" height="278" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="278" height="278" cornerRadiusX="139" cornerRadiusY="139">
+        <Fill color="#ff080312"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="110" y="110" width="230" height="230" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="230" height="230" cornerRadiusX="115" cornerRadiusY="115">
+        <Fill color="#40ff2e93"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="119" y="119" width="212" height="212" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="212" height="212" cornerRadiusX="106" cornerRadiusY="106">
+        <Fill color="#ff080312"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="363" y="340" width="16" height="16" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="16" height="16" cornerRadiusX="8" cornerRadiusY="8">
+        <Fill color="#ffff00e0"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="76" y="268" width="16" height="16" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="16" height="16" cornerRadiusX="8" cornerRadiusY="8">
+        <Fill color="#ff8a2be2"/>
+      </RoundRectangle>
+    </PartDraw>
+    <PartDraw x="237" y="104" width="16" height="16" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <RoundRectangle x="0" y="0" width="16" height="16" cornerRadiusX="8" cornerRadiusY="8">
+        <Fill color="#ffff2e93"/>
+      </RoundRectangle>
+    </PartDraw>
+    <DigitalClock x="75" y="175" width="300" height="90" pivotX="0.5" pivotY="0.5">
+      <TimeText x="0" y="0" width="300" height="90" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+        <Font family="SYNC_TO_DEVICE" size="58" weight="NORMAL" slant="NORMAL" color="#ffffffff"/>
+      </TimeText>
+    </DigitalClock>
+    <PartText x="150" y="290" width="150" height="22" pivotX="0.5" pivotY="0.5" alpha="255">
+      <Variant mode="AMBIENT" target="alpha" value="0"/>
+      <Text align="CENTER" ellipsis="FALSE">
+        <Font family="SYNC_TO_DEVICE" size="14" weight="BOLD" slant="NORMAL" color="#aa8a2be2">ORBIT</Font>
+      </Text>
+    </PartText>
+  </Scene>
+</WatchFace>

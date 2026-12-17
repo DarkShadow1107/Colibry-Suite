@@ -1,0 +1,75 @@
+graph TB
+  subgraph UI[UI Layer]
+    BrowserScreen
+    StartScreen
+    TabsScreen
+    BookmarksScreen
+    HistoryScreen
+    DownloadsScreen
+    SettingsScreen
+    RestrictionsScreen
+    PrivacyScreen
+    SitePermissionsScreen
+    SearchEngineScreen
+  end
+
+  subgraph State[Provider State]
+    TabsController
+    BookmarksController
+    TopSitesController
+    HistoryController
+    DownloadsController
+    SettingsController
+    RestrictionsController
+    SitePermissionsController
+    ThemeController
+  end
+
+  subgraph Services[Services]
+    StorageService
+    ContentBlocker
+  end
+
+  subgraph Native[Native]
+    WebView[flutter_inappwebview]
+    CookieMgr[CookieManager]
+    Share[share_plus]
+    Launcher[url_launcher]
+  end
+
+  BrowserScreen --> TabsController
+  BrowserScreen --> SettingsController
+  BrowserScreen --> RestrictionsController
+  BrowserScreen --> SitePermissionsController
+  BrowserScreen --> ThemeController
+  TabsScreen --> TabsController
+  BookmarksScreen --> BookmarksController
+  HistoryScreen --> HistoryController
+  DownloadsScreen --> DownloadsController
+  SettingsScreen --> SettingsController
+  SettingsScreen --> ThemeController
+  RestrictionsScreen --> RestrictionsController
+  PrivacyScreen --> SettingsController
+  SitePermissionsScreen --> SitePermissionsController
+  SearchEngineScreen --> SettingsController
+  StartScreen --> BookmarksController
+  StartScreen --> TopSitesController
+  StartScreen --> HistoryController
+  StartScreen --> SettingsController
+  StartScreen --> ThemeController
+
+  TabsController --> StorageService
+  BookmarksController --> StorageService
+  TopSitesController --> StorageService
+  HistoryController --> StorageService
+  DownloadsController --> StorageService
+  SettingsController --> StorageService
+  RestrictionsController --> StorageService
+  SitePermissionsController --> StorageService
+  ThemeController --> StorageService
+
+  BrowserScreen --> WebView
+  BrowserScreen --> CookieMgr
+  BrowserScreen --> Share
+  BrowserScreen --> Launcher
+  BrowserScreen --> ContentBlocker

@@ -1,0 +1,33 @@
+flowchart TD
+  A["App Starts<br/>main()"] --> B["ThemeSettings.loadSettings()"]
+  B --> C["EventProvider.loadEvents()"]
+  C --> D["CalendarStorageService<br/>load from SharedPrefs"]
+  D --> E["EventProvider.initializeSampleEvents()<br/>(if empty)"]
+  E --> F["MultiProvider wraps app<br/>CalendarProvider<br/>EventProvider<br/>ThemeSettings"]
+  F --> G["HomeScreen displayed"]
+
+  G --> H{"User interacts"}
+  H --> I["Navigate months/weeks/days"]
+  H --> J["Tap a date"]
+  H --> K["Switch view mode"]
+  H --> L["Tap + FAB to add event"]
+  H --> M["Tap event to view details"]
+  H --> N["Open theme/settings"]
+
+  I --> O["CalendarProvider.goToNext/Previous<br/>Month/Week/Day"]
+  J --> P["CalendarProvider.setSelectedDate"]
+  K --> Q["CalendarProvider.setViewMode<br/>month/week/day/agenda"]
+  L --> R["EventFormSheet opens"]
+  R --> S["User fills title, date,<br/>category, recurrence"]
+  S --> T["EventProvider.addEvent()"]
+  T --> U["CalendarStorageService.saveEvents()"]
+  U --> V["UI rebuilds, event shown"]
+  M --> W["EventDetailSheet opens"]
+  W --> X["User can edit or delete"]
+  X --> Y["EventProvider.updateEvent()<br/>or deleteEvent()"]
+  Y --> U
+
+  N --> Z["ThemeSelectorSheet"]
+  Z --> AA["ThemeSettings.setTheme()"]
+  AA --> AB["SettingsService.setThemeIndex()"]
+  AB --> AC["App theme rebuilds"]

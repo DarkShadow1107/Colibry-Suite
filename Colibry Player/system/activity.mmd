@@ -1,0 +1,73 @@
+---
+title: Zenith Player - Spectrum Engine Tick (Activity)
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TD
+  Start(["SpectrumTimeline tick"]) --> TickerTick
+
+  subgraph TickerTick["Ticker fires (60fps)"]
+    TICK["_onTick(elapsed)\nCompute dt in microseconds"]
+    ENGINE_TICK["SpectrumEngine.tick(dt)"]
+    TICK --> ENGINE_TICK
+  end
+
+  ENGINE_TICK --> InitTick
+
+  subgraph InitTick["Tick Initialization"]
+    ADVANCE_CLOCK["_clock += dt\nIncrement internal clock"]
+    CALC_ACTIVITY["_activityLevel lerps toward\ntarget (1.0 if playing, 0.0 if idle)"]
+    BEAT["beatInterval = 0.48 / tempoFactor\nbeatPhase = (pos + kickPhase) / beatInterval % 1.0\nbeatEnvelope = exp(-beatPhase * 5.5)"]
+    ADVANCE_CLOCK --> CALC_ACTIVITY --> BEAT
+  end
+
+  InitTick --> PerBand
+
+  subgraph PerBand["For each bar i in [0..barCount-1]"]
+    COMPUTE_LOG["logT(i) = log-scaled position\nof this bar (bass-heavy spacing)"]
+
+    COMPUTE_OSC["Slow oscillators:\n  slowOsc = 0.5 + 0.5×sin(clock×2.2×tempo + phase)\n  fastOsc = 0.5 + 0.5×sin(clock×8.5×freq + phase×2.1)\n  subOsc  = 0.5 + 0.5×sin(clock×0.55×tempo + phase×0.3)"]
+
+    COMPUTE_ENV["Envelope & bias:\n  bandEnvelope = (1 - logT)^0.48\n  lowFreqBoost = (1 - logT).clamp(0,1)\n  noise = 0.55 + chaos × random\n  kick = beatEnv × max(0, 1-logT×1.8) × 0.65\n  highLift = logT × highEnergy × 0.35\n  subBoost = max(0, 1-logT×3) × subOsc × 0.25 × bassPower"]
+
+    RAW_AMPLITUDE["raw = activityLevel × bandEnvelope ×\n(0.35+0.65×slowOsc) × (0.55+0.45×fastOsc) ×\nbaseLevel[i] × noise × sensitivity × bitrateGain ×\n(0.8+0.4×lowFreqBoost) + (kick+highLift+subBoost)×activityLevel"]
+
+    CLAMP["target = raw.clamp(0, 1)\nStore _prevTargets[i] = _targets[i]\n_targets[i] = target"]
+
+    SMOOTHING["Smoothing:\nif target >= amplitude:\n  Attack: amplitude += (target - amp) × (1-smoothing)\nelse:\n  Decay: amplitude × decayRate + target × (1-decayRate)"]
+
+    CLAMP2["amplitude = amplitude.clamp(0.015, 1.0)\nIf < 0.03: amplitude ×= 0.92"]
+
+    COMPUTE_LOG --> COMPUTE_OSC --> COMPUTE_ENV --> RAW_AMPLITUDE --> CLAMP --> SMOOTHING --> CLAMP2
+  end
+
+  PerBand --> Notify["notifyListeners()"]
+
+  Notify --> Repaint
+
+  subgraph Repaint["_SpectrumPainter.redraw()"]
+    direction TB
+    CHOOSE_STYLE{"SpectrumStyle?"}
+    BARS["paintBars()\nVertical bars\nPlayed = active color\nUnplayed = inactive"]
+    MIRROR["paintMirror()\nSymmetrical top/bottom\nCenter line"]
+    WAVE["paintWave()\nTriangle peaks\nTop + mirrored bottom"]
+    DOTS["paintDots()\nRadial gradient dots\nFloat at amplitudes"]
+    PROGRESS_BAR["Draw progress track\n+ playhead line + dot"]
+    CHOOSE_STYLE -->|bars| BARS
+    CHOOSE_STYLE -->|mirror| MIRROR
+    CHOOSE_STYLE -->|wave| WAVE
+    CHOOSE_STYLE -->|dots| DOTS
+    BARS --> PROGRESS_BAR
+    MIRROR --> PROGRESS_BAR
+    WAVE --> PROGRESS_BAR
+    DOTS --> PROGRESS_BAR
+  end
+
+  Repaint --> End(["Frame rendered"])

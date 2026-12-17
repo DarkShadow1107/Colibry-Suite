@@ -1,0 +1,47 @@
+flowchart TD
+    A["User opens app"] --> B["main() → runApp(ZenithNotesApp)"]
+    B --> C["MultiProvider: ThemeSettings +<br/>NotesProvider + FoldersProvider"]
+    C --> D["NotesHome.initState()<br/>addPostFrameCallback → _init()"]
+
+    D --> E["ThemeSettings.load()"]
+    D --> F["NotesProvider.load()<br/>→ NotesService.loadNotes()<br/>→ settings: viewMode, sortMode"]
+    D --> G["FoldersProvider.load()<br/>→ NotesService.loadFolders()"]
+
+    E --> H["_initialized = true"]
+    F --> H
+    G --> H
+
+    H --> I["HomeScreen renders<br/>note list (pinned + unpinned)"]
+
+    I --> J{"User action?"}
+
+    J -->|"Tap FAB (+)"| K["Open EditorScreen (new note)"]
+    K --> L["Type title & content<br/>or switch to checklist mode"]
+    L --> M["Auto-save timer fires every 5s<br/>→ NotesProvider.updateNote()<br/>→ NotesService.saveNotes()"]
+
+    M --> N{"More actions?"}
+    N -->|"Change color"| O["Select from 8 color options<br/>→ note.color updated"]
+    N -->|"Add labels"| P["Type label text<br/>→ note.labels list updated"]
+    N -->|"Change folder"| Q["Select folder<br/>→ note.folderId updated"]
+    N -->|"Toggle checklist"| R["Add/check/remove items"]
+    O --> M
+    P --> M
+    Q --> M
+    R --> M
+
+    R --> S["ChecklistItem checked<br/>→ NotesProvider.toggleChecklistItem()"]
+
+    J -->|"Tap existing note"| T["Open EditorScreen (existing note)"]
+    T --> L
+
+    J -->|"Long press note"| U["Multi-select mode"]
+    U --> V["Bulk actions: Pin / Archive / Delete"]
+
+    J -->|"Search"| W["searchNotes() → filter by title/content"]
+    W --> I
+
+    J -->|"Filter by folder"| X["Tap folder chip<br/>→ NotesProvider.setFolder()"]
+    X --> I
+
+    J -->|"Trash"| Y["TrashScreen<br/>→ restore or permanent delete"]
+    Y --> Z["restoreNote() / permanentDelete()"]

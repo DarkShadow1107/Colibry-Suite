@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "suiteVersion": "0.95.0+95",
+  "channel": "Beta",
+  "artifactAbis": ["armeabi-v7a", "arm64-v8a", "x86_64"],
+  "excludedDirectories": ["deprecated/Colibry Audio", "deprecated/Colibry Converter"],
+  "apps": [
+    { "Num": 1, "Dir": "Colibry Calendar", "Name": "Calendar" },
+    { "Num": 2, "Dir": "Colibry Calculator", "Name": "Calculator" },
+    { "Num": 3, "Dir": "Colibry Clock", "Name": "Clock" },
+    { "Num": 4, "Dir": "Colibry Files", "Name": "Files" },
+    { "Num": 5, "Dir": "Colibry Gallery", "Name": "Gallery" },
+    { "Num": 6, "Dir": "Colibry Notes", "Name": "Notes" },
+    { "Num": 7, "Dir": "Colibry Player", "Name": "Player" },
+    { "Num": 8, "Dir": "Colibry PDF", "Name": "PDF" },
+    { "Num": 9, "Dir": "Colibry Weather", "Name": "Weather" },
+    { "Num": 10, "Dir": "Colibry Phone", "Name": "Phone" },
+    { "Num": 11, "Dir": "Colibry Game Center", "Name": "Game-Center" },
+    { "Num": 12, "Dir": "Colibry Password Manager", "Name": "Password Manager" },
+    { "Num": 13, "Dir": "Colibry Desktop", "Name": "Desktop", "Type": "native" },
+    { "Num": 14, "Dir": "Colibry Island", "Name": "Island", "Type": "native" },
+    { "Num": 15, "Dir": "Colibry Watch", "Name": "Watch", "Type": "native" },
+    { "Num": 16, "Dir": "Colibry Browser", "Name": "Browser" },
+    { "Num": 17, "Dir": "Colibry Keyboard", "Name": "Keyboard" },
+    { "Num": 18, "Dir": "Colibry Files WearOS", "Name": "Files-WearOS", "Type": "native" },
+    { "Num": 19, "Dir": "Colibry Health", "Name": "Health", "Type": "native" }
+  ]
+}

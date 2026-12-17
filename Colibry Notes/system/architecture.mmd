@@ -1,0 +1,78 @@
+flowchart TB
+  subgraph Models["Models Layer"]
+    Note["Note<br/>(id, title, content, folderId,<br/>isPinned, isArchived, isTrashed,<br/>isChecklist, checklistItems[],<br/>color, labels[], createdAt, updatedAt)"]
+    ChecklistItem["ChecklistItem<br/>(id, text, isDone)"]
+    Folder["Folder<br/>(id, name, color, icon,<br/>parentId, noteCount)"]
+  end
+
+  subgraph Providers["Providers Layer (ChangeNotifier)"]
+    NotesProvider["NotesProvider<br/>- allNotes, filteredNotes<br/>- pinnedNotes, trashNotes<br/>- currentFolder, searchQuery<br/>- viewMode, sortMode<br/>- multiSelect (selectedNotes)<br/>- CRUD: add/update/delete/restore<br/>- bulk operations<br/>- label management"]
+    FoldersProvider["FoldersProvider<br/>- allFolders, rootFolders<br/>- create/rename/delete/move folder<br/>- getFolderNotes()"]
+    ThemeSettings["ThemeSettings<br/>(shared across Zenith apps)"]
+  end
+
+  subgraph Services["Services Layer"]
+    NotesService["NotesService<br/>- loadNotes() / saveNotes()<br/>- loadFolders() / saveFolders()<br/>- exportBackup() / importBackup()"]
+    SettingsService["SettingsService<br/>- SharedPreferences persistence<br/>- notes JSON, folders JSON<br/>- view, sort, backup"]
+  end
+
+  subgraph Screens["UI / Screens"]
+    HomeScreen["HomeScreen<br/>- header with multi-select actions<br/>- search bar, folder chips<br/>- sort controls, note list/grid<br/>- bottom nav (Notes/Folders/<br/>  Labels/Trash)"]
+    EditorScreen["EditorScreen<br/>- title + content TextFields<br/>- auto-save timer (5s)<br/>- checklist item management<br/>- color picker, label selector<br/>- folder selector"]
+    FoldersScreen["FoldersScreen<br/>- folder grid/cards<br/>- create/rename/delete folders<br/>- color + icon picker"]
+    LabelsScreen["LabelsScreen<br/>(filter by label)"]
+    SearchScreen["SearchScreen<br/>(advanced search)"]
+    TrashScreen["TrashScreen<br/>(restore or permanent delete)"]
+    SettingsSheet["SettingsSheet"]
+  end
+
+  subgraph Widgets["UI / Widgets"]
+    NoteCard["NoteCard<br/>(list/grid card with title,<br/>preview, date, labels, color bar)"]
+    GlassContainer["GlassContainer<br/>(backdrop blur)"]
+    FolderCard["FolderCard<br/>(folder item in grid)"]
+    ChecklistItemWidget["ChecklistItemWidget<br/>(checkbox + text + delete)"]
+    ColorPickerRow["ColorPickerRow<br/>(8 color options)"]
+    LabelChip["LabelChip"]
+    AnimatedGradientBg["AnimatedGradientBg"]
+    ThemeSelectorSheet["ThemeSelectorSheet"]
+  end
+
+  subgraph Theme["UI / Theme"]
+    GlassColors["GlassColors<br/>(shared palette)"]
+    GlassTheme["GlassTheme<br/>(Material ThemeData)"]
+    GlassTextStyles["GlassTextStyles<br/>(shared typography)"]
+  end
+
+  ThemeSettings -->|reads| SettingsService
+  NotesProvider -->|reads/writes| SettingsService
+  NotesProvider -->|calls| NotesService
+  NotesProvider -.->|creates/uses| Note
+  FoldersProvider -->|calls| NotesService
+  FoldersProvider -.->|creates/uses| Folder
+
+  HomeScreen -->|watches| ThemeSettings
+  HomeScreen -->|watches| NotesProvider
+  HomeScreen -->|watches| FoldersProvider
+  HomeScreen --> NoteCard
+  HomeScreen --> GlassContainer
+  HomeScreen --> LabelChip
+  HomeScreen --> AnimatedGradientBg
+  HomeScreen -.-> EditorScreen
+  HomeScreen -.-> FoldersScreen
+  HomeScreen -.-> LabelsScreen
+  HomeScreen -.-> TrashScreen
+  HomeScreen -.-> SearchScreen
+  HomeScreen -.-> SettingsSheet
+
+  EditorScreen --> NotesProvider
+  EditorScreen --> FoldersProvider
+  EditorScreen --> ChecklistItemWidget
+  EditorScreen --> ColorPickerRow
+  EditorScreen --> LabelChip
+  EditorScreen --> GlassContainer
+
+  FoldersScreen --> FoldersProvider
+  FoldersScreen --> NotesProvider
+  FoldersScreen --> FolderCard
+
+  TrashScreen --> NotesProvider

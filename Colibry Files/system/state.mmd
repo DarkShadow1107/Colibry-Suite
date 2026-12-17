@@ -1,0 +1,28 @@
+stateDiagram-v2
+    [*] --> Idle : App starts → loadSettings()
+    Idle --> Loading : refresh() / navigateTo()
+    Loading --> Idle : files loaded & notifyListeners()
+
+    Idle --> SelectionMode : startSelectionMode(path)
+    SelectionMode --> Idle : clearSelection()
+
+    SelectionMode --> ClipboardHasItems : copyToClipboard() / cutToClipboard()
+    ClipboardHasItems --> Idle : clearClipboard()
+
+    ClipboardHasItems --> Loading : pasteClipboard() → refresh()
+
+    Idle --> Searching : search(query) / searchDeep(query)
+    Searching --> Idle : search complete
+
+    Idle --> FavoritesView : navigate to Favorites tab
+    FavoritesView --> Idle : switch tab
+
+    Idle --> CategoriesView : navigate to Categories tab
+    CategoriesView --> Idle : switch tab
+
+    Idle --> StorageView : navigate to Storage tab
+    StorageView --> Idle : switch tab
+
+    note right of Idle : Shows file list,<br/>accepts navigation &<br/>sort/filter actions
+    note right of SelectionMode : User can select<br/>multiple files for<br/>batch operations
+    note right of ClipboardHasItems : Clipboard icon appears<br/>in header, user can<br/>paste or clear

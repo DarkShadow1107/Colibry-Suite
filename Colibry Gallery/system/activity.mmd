@@ -1,0 +1,53 @@
+flowchart TD
+    Start(["App launched"]) --> LoadPrefs["Load settings<br/>(viewMode, gridSize, sort, favorites)"]
+    LoadPrefs --> RequestPerm["Request permissions<br/>via photo_manager plugin"]
+
+    RequestPerm --> GrantCheck{"Permission<br/>granted?"}
+    GrantCheck -->|"No"| ShowPerm["Show permission screen"]
+    ShowPerm -->|"User taps Grant"| RequestPerm
+
+    GrantCheck -->|"Yes"| LoadAllMedia["Load all media<br/>MediaService.getAllMedia()"]
+    LoadAllMedia --> ConvertAssets["Convert AssetEntities → MediaItems<br/>(detect image/video/gif)"]
+    ConvertAssets --> LoadAlbums["Load albums<br/>MediaService.getAlbums()"]
+
+    LoadAlbums --> RenderGrid{"View mode?"}
+    RenderGrid -->|"Grid"| ShowGrid["Display grid of MediaGridItems<br/>with thumbnails + overlays"]
+    RenderGrid -->|"Timeline"| ShowTimeline["Group media by date<br/>→ date headers + items"]
+
+    ShowGrid --> UserAction{"User action?"}
+    ShowTimeline --> UserAction
+
+    UserAction -->|"Tap media"| OpenViewer["Open ViewerScreen<br/>→ PageView (swipeable)"]
+    OpenViewer --> ViewerAction{"Action in viewer?"}
+    ViewerAction -->|"Favorite"| ToggleFav["toggleFavorite()<br/>→ persist to prefs"]
+    ViewerAction -->|"Delete"| ConfirmDel["Show confirmation dialog"]
+    ConfirmDel -->|"Confirm"| DeleteMedia["MediaService.deleteMedia()<br/>→ PhotoManager.editor.deleteWithIds()"]
+    DeleteMedia --> Refresh["GalleryProvider.refresh()"]
+    ViewerAction -->|"Info"| ShowInfo["MediaInfoScreen<br/>→ display metadata"]
+    ViewerAction -->|"Edit"| OpenEditor["EditScreen<br/>→ apply filters/adjustments"]
+    ViewerAction -->|"Swipe"| NextPrev["PageView changes page<br/>→ update currentIndex"]
+    NextPrev --> OpenViewer
+
+    UserAction -->|"Filter"| SelectFilter{"Filter type?"}
+    SelectFilter -->|"All"| SetFilter["setFilterType('all')"]
+    SelectFilter -->|"Images"| SetFilterImg["setFilterType('images')"]
+    SelectFilter -->|"Videos"| SetFilterVid["setFilterType('videos')"]
+    SelectFilter -->|"GIFs"| SetFilterGif["setFilterType('gifs')"]
+    SetFilter --> ApplyFilter["filteredMedia getter<br/>applies type filter"]
+    ApplyFilter --> ShowGrid
+
+    UserAction -->|"Search"| Search["Type in search bar"]
+    Search --> ApplySearch["filteredMedia getter<br/>filters by name/path"]
+    ApplySearch --> ShowGrid
+
+    UserAction -->|"Change album"| PickAlbum["Tap album chip<br/>(All / Photos / Videos / Favorites / Recent)"]
+    PickAlbum --> ShowGrid
+
+    UserAction -->|"Change grid size"| Resize["setGridSize()<br/>(small/medium/large)"]
+    Resize --> ShowGrid
+
+    UserAction -->|"Sort"| SortOrder["setSortOrder()<br/>(date desc/asc, name asc/desc)"]
+    SortOrder --> ShowGrid
+
+    ToggleFav --> OpenViewer
+    Refresh --> LoadAllMedia

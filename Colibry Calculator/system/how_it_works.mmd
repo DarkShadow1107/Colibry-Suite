@@ -1,0 +1,108 @@
+---
+title: Zenith Calculator - How It Works (Expression Evaluation Pipeline)
+---
+%%{
+  init: {
+    "flowchart": {
+      "htmlLabels": true,
+      "curve": "basis"
+    }
+  }
+}%%
+
+flowchart TD
+  Start(["User opens app"]) --> Init
+
+  subgraph Init["Startup"]
+    WFE["WidgetsFlutterBinding.ensureInitialized()"]
+    SS["SettingsService created"]
+    MP["MultiProvider:\nCalculatorProvider + ThemeSettings"]
+    LOAD_THEME["ThemeSettings.load()\n→ SharedPreferences"]
+    LOAD_MEM["CalculatorProvider.loadMemory()\n→ SettingsService"]
+    LAUNCH["ZenithCalcApp → _MainShell"]
+    WFE --> SS --> MP --> LAUNCH
+    LAUNCH --> LOAD_THEME
+    LAUNCH --> LOAD_MEM
+  end
+
+  Init --> ModeSelect
+
+  ModeSelect{"Mode?"} -->|"Standard"| StandardCalc
+  ModeSelect -->|"Scientific"| ScientificCalc
+  ModeSelect -->|"Converter"| ConverterFlow
+
+  subgraph StandardCalc["Standard Calculator"]
+    Input["User taps buttons"]
+
+    subgraph ExpressionBuilding["Expression Building"]
+      NUM["inputNumber(digit)"]
+      OP["inputOperator(×÷+-)"]
+      DEC["inputDecimal()"]
+      CLR["clear()"]
+      BS["backspace()"]
+      PCT["percentage()"]
+    end
+
+    Input --> ExpressionBuilding
+
+    ExpressionBuilding --> Eval
+
+    subgraph Eval["Evaluation Pipeline"]
+      PREP["_expression.replaceAll(×→*, ÷→/)"]
+      TOKENIZE["_tokenize()\nSplit into tokens: numbers,\noperators, functions,\nparentheses, constants"]
+      SHUNT["_shuntingYard()\nInfix → Postfix (RPN)\nShunting-yard algorithm"]
+      POSTFIX["_evaluatePostfix()\nStack-based RPN execution"]
+      FORMAT["_formatNumber()\nClean trailing zeros\nHandle ∞/Error"]
+
+      PREP --> TOKENIZE --> SHUNT --> POSTFIX --> FORMAT
+    end
+
+    Eval --> Result
+    Result["Result displayed"]
+    Result --> History["_history.insert(0, entry)\nMax 100 entries"]
+  end
+
+  subgraph ScientificCalc["Scientific Mode"]
+    FUNC["inputFunction(sin/cos/tan/etc)"]
+    CONST["inputConstant(π/e)"]
+    PAREN["inputParenthesis(()"]
+    FACT["inputFactorial(!)"]
+    FUNC --> Eval
+    CONST --> Eval
+    PAREN --> Eval
+    FACT --> Eval
+  end
+
+  subgraph ConverterFlow["Converter Mode"]
+    CAT["setConverterCategory()\n9 categories"]
+    FROM["Set 'From' unit"]
+    TO["Set 'To' unit"]
+    VAL["Input numeric value"]
+    SWAP["swapConverterUnits()"]
+    CONV["_performConversion()\nUnitConversionData.convert()"]
+    DISP["Display converted result"]
+
+    CAT --> FROM
+    CAT --> TO
+    VAL --> CONV
+    FROM --> CONV
+    TO --> CONV
+    SWAP --> CONV
+    CONV --> DISP
+  end
+
+  subgraph Memory["Memory Functions"]
+    MC["memoryClear()\nSet _memory = 0"]
+    MR["memoryRecall()\nInsert memory value into expression"]
+    MADD["memoryAdd()\nEvaluate + add to memory"]
+    MSUB["memorySubtract()\nEvaluate + subtract from memory"]
+  end
+
+  StandardCalc --> Memory
+
+  subgraph Persistence["Auto-Save"]
+    SAVE_HIST["SettingsService.saveHistory()\nJSON → SharedPreferences"]
+    SAVE_MEM["SettingsService.setMemory()"]
+    Result --> SAVE_HIST
+    Memory --> SAVE_MEM
+  end
