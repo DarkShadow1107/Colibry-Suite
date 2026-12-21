@@ -67,6 +67,8 @@ class DesktopWorkspace(
     private var snapOverlay: View? = null
     private data class LauncherEntry(val info: ResolveInfo, val label: String, val component: ComponentName)
     private var appEntries: List<LauncherEntry> = emptyList()
+    private val iconCache = android.util.LruCache<ComponentName, android.graphics.drawable.Drawable.ConstantState>(64)
+    private var lastScan = -1L
     private val desktopPreferences get() = context.getSharedPreferences("mirror_desktop", 0)
     private val pinnedComponents get() = desktopPreferences.getString("start_pins", "")
         .orEmpty().split('|').mapNotNull(ComponentName::unflattenFromString)
@@ -751,13 +753,17 @@ class DesktopWorkspace(
     }
 
     private fun loadApps(onLoaded: (List<LauncherEntry>) -> Unit) {
+        if (lastScan >= 0 && android.os.SystemClock.elapsedRealtime() - lastScan < 30_000L) {
+            onLoaded(appEntries)
+            return
+        }
         worker.execute {
             val pm = context.packageManager
             val entries = try {
                 pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                     .distinctBy { it.component() }
                     .filter { it.activityInfo.packageName != context.packageName }
-                    .map { LauncherEntry(it, it.loadLabel(pm).toString(), it.component()) }
+                    .map { LauncherEntry(it, runCatching { it.loadLabel(pm).toString() }.getOrDefault(it.activityInfo.packageName), it.component()) }
                     .sortedBy { it.label.lowercase() }
             } catch (_: Exception) {
                 root.post { if (!released) onError("Could not load the app launcher. Try again.") }
@@ -765,6 +771,8 @@ class DesktopWorkspace(
             }
             root.post {
                 if (released) return@post
+                lastScan = android.os.SystemClock.elapsedRealtime()
+                iconCache.evictAll()
                 appEntries = entries
                 onLoaded(entries)
             }
@@ -861,11 +869,8 @@ class DesktopWorkspace(
         cursor.bringToFront()
 
         val pm = context.packageManager
-        fun showResults(entries: List<LauncherEntry>) {
-            val query = search.text.toString().trim()
-            val filtered = entries.filter { it.label.contains(query, ignoreCase = true) }
-            heading.text = if (filtered.isEmpty()) "No apps found" else "Installed apps  ·  Hold to pin or unpin"
-            grid.adapter = object : BaseAdapter() {
+        var filtered = emptyList<LauncherEntry>()
+        val adapter = object : BaseAdapter() {
                 override fun getCount() = filtered.size
                 override fun getItem(position: Int) = filtered[position]
                 override fun getItemId(position: Int) = position.toLong()
@@ -874,9 +879,22 @@ class DesktopWorkspace(
                     return ((recycled as? TextView) ?: TextView(context)).apply {
                         text = label; textSize = 13f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
                         setPadding(dp(8), dp(10), dp(8), dp(10)); maxLines = 2
-                        val icon = app.loadIcon(pm)
-                        icon.setBounds(0, 0, dp(32), dp(32))
-                        setCompoundDrawables(null, icon, null, null)
+                        val cell = this
+                        cell.tag = component
+                        fun bind(icon: android.graphics.drawable.Drawable?) {
+                            icon?.setBounds(0, 0, dp(32), dp(32))
+                            cell.setCompoundDrawables(null, icon, null, null)
+                        }
+                        val cached = iconCache.get(component)
+                        bind(cached?.newDrawable(resources))
+                        if (cached == null && !released) worker.execute {
+                            val icon = runCatching { app.loadIcon(pm) }.getOrNull() ?: return@execute
+                            root.post {
+                                if (released || startMenu !== backdrop) return@post
+                                icon.constantState?.let { iconCache.put(component, it) }
+                                if (cell.tag == component) bind(icon)
+                            }
+                        }
                         setOnClickListener { launchApp(component) }
                         setOnLongClickListener {
                             togglePin(component)
@@ -884,7 +902,24 @@ class DesktopWorkspace(
                         }
                     }
                 }
-            }
+        }
+        grid.adapter = adapter
+        fun showResults(entries: List<LauncherEntry>) {
+            val query = search.text.toString().trim()
+            filtered = if (query.isEmpty()) entries else entries.filter {
+                it.label.contains(query, ignoreCase = true) || it.component.packageName.contains(query, ignoreCase = true)
+            }.sortedByDescending { it.label.startsWith(query, ignoreCase = true) }
+            heading.text = if (filtered.isEmpty()) "No apps found" else "${filtered.size} apps · Hold to pin or unpin"
+            adapter.notifyDataSetChanged()
+            grid.setSelection(0)
+        }
+        search.imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+        search.setOnEditorActionListener { _, action, event ->
+            if (action == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH ||
+                (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)) {
+                filtered.firstOrNull()?.let { launchApp(it.component) }
+                true
+            } else false
         }
         search.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

@@ -1,0 +1,67 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "progress",
+    "x": 95,
+    "y": 292,
+    "w": 260,
+    "h": 10,
+    "motion": "progress",
+    "speed": 0
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 111,
+    "size": 63,
+    "color": "#ffffff",
+    "weight": "normal",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 162,
+    "size": 22,
+    "color": "#ccd0dd",
+    "weight": "normal",
+    "w": 380
+  },
+  {
+    "kind": "steps",
+    "x": 225,
+    "y": 241,
+    "size": 68,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 294
+  },
+  {
+    "kind": "progress",
+    "x": 162,
+    "y": 357,
+    "size": 26,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 128
+  },
+  {
+    "kind": "goal",
+    "x": 288,
+    "y": 357,
+    "size": 26,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 128
+  }
+]

@@ -1,7 +1,7 @@
 class ZenithPdfConstants {
   static const String appName = 'PDF';
   static const String appPackage = 'com.colibry.pdf';
-  static const String version = '0.95 Beta';
+  static const String version = '0.96 Beta';
 
   // SharedPreferences keys
   static const String kTheme = 'zp_theme';

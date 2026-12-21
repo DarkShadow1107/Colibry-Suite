@@ -1,10 +1,10 @@
 # Colibry Center — product and implementation plan
 
-**Status: beta source implemented, awaiting the first signed APK and device verification.**
+**Status: Android beta published; a separate Wear OS client is in the source tree.**
 This document records the original product roadmap. The active release workflow is
 [RELEASE.md](../RELEASE.md): public `DarkShadow1107/Colibry-Suite`, ARM64 beta
 prereleases, separate per-app versions, and a signed catalog per release. The
-current client targets phones and tablets. Wear OS assets are linked via GitHub.
+current client targets phones and tablets. [Center WearOS](../Colibry%20Center%20WearOS/) handles watch apps.
 
 Center is the Android home for the Colibry Suite. From one screen, a user can find an app, install it from GitHub Releases, update it or open it. Center checks for its own updates through the same process.
 
@@ -48,10 +48,10 @@ Each row uses the official launcher artwork, short name, current version, availa
 
 ## 3. Catalog coverage and device handling
 
-Start with the 19 active entries in the suite's `apps.json`: Calendar, Calculator, Clock, Files, Gallery, Notes, Player, PDF, Weather, Phone, Game Center, Password Manager, Desktop, Island, Watch, Browser, Keyboard, Files for Wear OS and Health. Include Center itself once it ships. Exclude deleted and deprecated projects.
+Android Center lists 20 phone and tablet apps, including itself and Agent. Wear OS Center lists only the watch builds of Watch, Files and Center.
 
 - Use the exact Android package ID and device target as identity. Names, build numbers and filenames are presentation or release details. Query only the known suite packages through Android package visibility declarations.
-- Show Watch's phone companion separately from its watch component, even where they share an Android ID. Distinguish phone Files from Files for Wear OS. A phone cannot directly open or install a watch-only APK on a paired watch. Show **Get on watch** with the correct release and setup instructions. A watch-side installer or companion transfer is a later milestone.
+- Keep each client's offline registry and signed catalog entries specific to its device. Watch shares an Android ID between its two builds.
 - Match minimum Android version, device type and supported ABIs in device preference order. The suite currently produces `arm64-v8a`, `armeabi-v7a` and `x86_64` APKs. Download one compatible standalone APK per app. Do not assume every app supports every device.
 - Read installed versions from Android on launch, on resume after installation and when packages change. Compare numeric `versionCode` values per package, not version labels or the suite version. Never offer a downgrade. Older Zenith IDs are separate installations; explain migration and let the user preserve their old data.
 
@@ -97,4 +97,4 @@ If individual projects eventually need separate maintainers or private source, k
 | 5. Center self-update | An older signed Center updates itself from GitHub, retains settings and resumes cleanly. Cancellation, wrong signer, corrupted APK and process termination are tested. |
 | 6. Release readiness | Test each supported ABI, older and current Android versions, phone/watch separation, denied permissions, low storage and concurrent package changes. Register Center as app 20 and publish the verified bootstrap release. |
 
-**Future work:** dedicated Wear OS client, stable channel, interrupted queue restoration, and tablet split view.
+**Future work:** stable channel, interrupted queue restoration, and tablet split view.

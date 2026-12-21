@@ -1,0 +1,70 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "ribbon0",
+    "x": 0,
+    "y": -35,
+    "w": 450,
+    "h": 520,
+    "motion": "wave",
+    "speed": 1
+  },
+  {
+    "kind": "image",
+    "name": "ribbon1",
+    "x": 0,
+    "y": -35,
+    "w": 450,
+    "h": 520,
+    "motion": "wave",
+    "speed": -2
+  },
+  {
+    "kind": "image",
+    "name": "ribbon2",
+    "x": 0,
+    "y": -35,
+    "w": 450,
+    "h": 520,
+    "motion": "wave",
+    "speed": 3
+  },
+  {
+    "kind": "image",
+    "name": "badge",
+    "x": 145,
+    "y": 137,
+    "w": 160,
+    "h": 30,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 212,
+    "size": 89,
+    "color": "#ffffff",
+    "weight": "light",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 267,
+    "size": 21,
+    "color": "#ffffff",
+    "weight": "normal",
+    "w": 228
+  }
+]

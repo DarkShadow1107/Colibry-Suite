@@ -61,8 +61,8 @@ android {
         applicationId = "com.colibry.desktop"
         minSdk = 34
         targetSdk = 36
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 100
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.96.0"
     }
 
     signingConfigs {

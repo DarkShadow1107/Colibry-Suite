@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
   [string]$Selection,
-  [string[]]$CollectAbis = @('arm64-v8a'),
+  [string[]]$CollectAbis = @(),
   [string]$FedoraRuntimeCheckout,
   [switch]$SkipFedoraRuntime,
   [switch]$NonInteractive,
@@ -75,14 +75,20 @@ foreach ($App in $Selected) {
   $Versions[$App.Name] = Get-ColibryRelease (Join-Path $Root $App.Dir)
 }
 if ($ValidateOnly) {
-  $Selected | Select-Object Num, Name, Dir, @{Name='Release';Expression={ Split-Path -Leaf $Versions[$_.Name].File }}
-  Write-Host $(if ($Publish) { "Preview: ARM64 beta prerelease on $($Registry.repository)" } else { 'Preview: local only' })
+  $Selected | Select-Object Num, Name, @{Name='Release';Expression={ Split-Path -Leaf $Versions[$_.Name].File }},
+    @{Name='Collect';Expression={ (Get-ColibryApks $_ $CollectAbis).Name -join ', ' }}
+  Write-Host $(if ($Publish) { "Preview: beta prerelease on $($Registry.repository)" } else { 'Preview: local only' })
   return
 }
 if ($Publish) {
-  if ($CollectAbis -notcontains 'arm64-v8a') { throw 'Publishing requires arm64-v8a. Use -LocalOnly for other ABIs.' }
+  foreach ($App in $Selected) {
+    $Required = @(Get-ColibryApks $App)
+    if ($CollectAbis -and $CollectAbis -notcontains $Required[0].Abi) {
+      throw "Publishing $($App.Name) requires $($Required[0].Abi). Omit -CollectAbis for automatic selection."
+    }
+  }
   . (Join-Path $Root 'github_release.ps1')
-  Write-Host "Publishing verified ARM64 APKs to $($Registry.repository) as a beta prerelease." -ForegroundColor Cyan
+  Write-Host "Publishing verified APKs to $($Registry.repository) as a beta prerelease." -ForegroundColor Cyan
   Test-ColibryPublisher -Registry $Registry -Selected $Selected -Versions $Versions
 } else {
   Write-Host 'Local build only. GitHub publishing disabled.' -ForegroundColor Yellow
@@ -229,6 +235,7 @@ function Write-CrashReport {
 function Build-App {
   param([Parameter(Mandatory = $true)] $App)
 
+  $ExpectedAbis = if ($App.SupportedAbis) { ,@($App.SupportedAbis) } else { ,@($Registry.artifactAbis) }
   $AppPath = Join-Path $Root $App.Dir
   $VersionParts = $Versions[$App.Name]
   $DistPath = Join-Path $AppPath 'dist'
@@ -272,13 +279,12 @@ function Build-App {
       try {
         $env:ANDROID_HOME = $NativeSdkRoot
         $env:ANDROID_SDK_ROOT = $NativeSdkRoot
-        if ($Publish -and $App.Name -eq 'Watch') {
+        if ($App.Name -eq 'Watch') {
           $WearOutput = Join-Path $ProjectPath 'wear/build/outputs/apk/release/wear-release.apk'
           if (Test-Path -LiteralPath $WearOutput) { Remove-Item -LiteralPath $WearOutput -Force }
         }
         & .\gradlew.bat assembleRelease --stacktrace "-Dorg.gradle.java.home=$NativeJavaHome" `
-          "-PcolibryName=$($VersionParts.Name)" "-PcolibryCode=$($VersionParts.Code)" `
-          "-PcolibryArm64=$($Publish.ToString().ToLowerInvariant())" 2>&1 |
+          "-PcolibryName=$($VersionParts.Name)" "-PcolibryCode=$($VersionParts.Code)" 2>&1 |
           Tee-Object -Variable BuildOutput
       } finally {
         $env:ANDROID_HOME = $OldAndroidHome

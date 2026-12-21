@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:path/path.dart' as p;
+import '../../services/storage_path.dart';
 import 'package:provider/provider.dart';
 import '../../providers/file_provider.dart';
 import '../../providers/theme_settings.dart';
@@ -88,7 +89,7 @@ class FavoritesScreen extends StatelessWidget {
                     ...favorites.asMap().entries.map((entry) {
                       final index = entry.key;
                       final path = entry.value;
-                      final name = p.basename(path);
+                      final name = atStorageRoot(path) ? storageLabel(path) : p.basename(path);
                       bool isDir;
                       try {
                         isDir = Directory(path).existsSync();
@@ -140,7 +141,7 @@ class FavoritesScreen extends StatelessWidget {
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          name.isEmpty ? path : name,
+                                          name.isEmpty ? storageLabel(path) : name,
                                           style: GlassTextStyles.bodyMedium
                                               .copyWith(
                                                 color: GlassColors.textPrimary,
@@ -150,7 +151,7 @@ class FavoritesScreen extends StatelessWidget {
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         Text(
-                                          path,
+                                          atStorageRoot(path) ? 'Storage location' : storageLabel(path),
                                           style: GlassTextStyles.bodySmall
                                               .copyWith(
                                                 color: GlassColors.textMuted,

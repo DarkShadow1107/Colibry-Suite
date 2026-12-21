@@ -1,7 +1,7 @@
 name: zenith_keyboard
 description: "A lightweight, fast keyboard app with persistent clipboard and multiple themes."
 publish_to: 'none'
-version: 0.95.0+95
+version: 0.96.2+102
 
 environment:
   sdk: '>=3.10.0 <4.0.0'

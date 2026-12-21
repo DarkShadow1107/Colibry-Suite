@@ -15,9 +15,8 @@ import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import android.app.KeyguardManager
 import android.app.NotificationManager
-import android.os.PowerManager
+import android.app.NotificationManager.Policy
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.media.MediaPlayer
@@ -32,19 +31,52 @@ class MainActivity : FlutterActivity() {
     private val ICON_CHANNEL = "com.colibry.phone/icon"
     private val PERMISSION_CHANNEL = "com.colibry.phone/permissions"
 
-    private var isIncomingCallMode = false
-    private var wasLockedWhenCallStarted = false
-
-    companion object {
-        @Volatile
-        var pendingIncomingCall: Pair<String, String>? = null
-        @Volatile
-        var pendingOutgoingCall: Pair<String, String>? = null
-    }
-
     private var previewPlayer: MediaPlayer? = null
     private val previewHandler = Handler(Looper.getMainLooper())
     private var callEventSink: EventChannel.EventSink? = null
+
+    private fun dndCallSettings(): Map<String, Any?> {
+        val manager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        // Modern Android can have several modes active. The app-specific
+        // policy on Android 15+ is not necessarily the policy filtering calls.
+        val policy = runCatching {
+            if (Build.VERSION.SDK_INT >= 30) manager.consolidatedNotificationPolicy
+            else manager.notificationPolicy
+        }.getOrNull()
+        val callers = when {
+            policy == null -> null
+            policy.priorityCategories and Policy.PRIORITY_CATEGORY_CALLS == 0 -> "none"
+            policy.priorityCallSenders == Policy.PRIORITY_SENDERS_STARRED -> "favorites"
+            policy.priorityCallSenders == Policy.PRIORITY_SENDERS_CONTACTS -> "contacts"
+            else -> "everyone"
+        }
+        val channel = if (Build.VERSION.SDK_INT >= 26) {
+            manager.getNotificationChannel(CallNotificationHelper.DND_CHANNEL_ID)
+        } else null
+        return mapOf(
+            "callers" to callers,
+            "repeated" to policy?.let { it.priorityCategories and Policy.PRIORITY_CATEGORY_REPEAT_CALLERS != 0 },
+            "needsAccess" to (policy == null && !manager.isNotificationPolicyAccessGranted),
+            "restricted" to when (manager.currentInterruptionFilter) {
+                NotificationManager.INTERRUPTION_FILTER_NONE, NotificationManager.INTERRUPTION_FILTER_ALARMS -> true
+                else -> false
+            },
+            "muted" to (channel != null &&
+                (channel.sound == null || channel.importance < NotificationManager.IMPORTANCE_DEFAULT)),
+        )
+    }
+
+    private fun openDndSettings(action: String): Boolean {
+        val intent = when (action) {
+            "openDndPolicySettings" -> Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+            "openDndChannelSettings" -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                .putExtra(Settings.EXTRA_CHANNEL_ID, CallNotificationHelper.DND_CHANNEL_ID)
+            else -> Intent(Settings.ACTION_ZEN_MODE_PRIORITY_SETTINGS)
+        }
+        return listOf(intent, Intent("android.settings.ZEN_MODE_SETTINGS"), Intent(Settings.ACTION_SOUND_SETTINGS))
+            .any { runCatching { startActivity(it) }.isSuccess }
+    }
 
     private fun stopRingtonePreview() {
         previewHandler.removeCallbacksAndMessages(null)
@@ -55,6 +87,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        // Channel migration belongs to app startup, never the incoming call path.
+        CallNotificationHelper.removeLegacyChannels(this)
 
         // Ensure AudioManager is available for speaker/mute controls
 
@@ -90,11 +124,8 @@ class MainActivity : FlutterActivity() {
                     else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
                     result.success(true)
                 }
-                "requestWriteSettings" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        startActivity(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, Uri.parse("package:$packageName")))
-                        result.success(true)
-                    } else result.success(false)
+                "openSoundSettings" -> {
+                    result.success(runCatching { startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) }.isSuccess)
                 }
                 "openNotificationSettings" -> {
                     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -103,44 +134,34 @@ class MainActivity : FlutterActivity() {
                     startActivity(intent)
                     result.success(true)
                 }
-                "openDndPolicySettings" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                "canUseFullScreenIntent" -> {
+                    if (Build.VERSION.SDK_INT >= 34) {
                         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        if (!nm.isNotificationPolicyAccessGranted) {
-                            startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
-                        }
-                    }
-                    result.success(true)
-                }
-                "hasNotificationPolicyAccess" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                        result.success(nm.isNotificationPolicyAccessGranted)
+                        result.success(nm.canUseFullScreenIntent())
                     } else result.success(true)
                 }
+                "requestFullScreenIntent" -> {
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        try {
+                            startActivity(
+                                Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
+                            )
+                            result.success(true)
+                        } catch (e: Exception) { result.success(false) }
+                    } else result.success(false)
+                }
+                "getDndCallSettings" -> result.success(dndCallSettings())
+                "openDndPolicySettings", "openDndChannelSettings", "openDndCallSettings" ->
+                    result.success(openDndSettings(call.method))
                 "hasManageOwnCalls" -> {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         result.success(android.provider.Settings.Secure.getInt(contentResolver, "manage_own_calls_enabled", 0) == 1)
                     } else result.success(true)
                 }
-                "hasWriteSettings" -> {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        result.success(android.provider.Settings.System.canWrite(this))
-                    } else result.success(true)
-                }
-                "getPendingCall" -> {
-                    // Flutter calls this to check for pending calls (avoids race condition)
-                    val incoming = pendingIncomingCall
-                    val outgoing = pendingOutgoingCall
-                    pendingIncomingCall = null
-                    pendingOutgoingCall = null
-                    if (incoming != null) {
-                        result.success(mapOf("type" to "incoming", "number" to incoming.first, "name" to incoming.second))
-                    } else if (outgoing != null) {
-                        result.success(mapOf("type" to "outgoing", "number" to outgoing.first, "name" to outgoing.second))
-                    } else {
-                        result.success(null)
-                    }
+                "consumeMissedCalls" -> {
+                    val open = intent.action == MissedCallReceiver.OPEN
+                    if (open) intent.action = null
+                    result.success(open)
                 }
                 "getSystemRingtones" -> {
                     val ringtones = mutableListOf<Map<String, String>>()
@@ -214,16 +235,8 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CALL_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "answerCall" -> result.success(CallManager.answerCall())
-                "rejectCall" -> {
-                    val accepted = CallManager.rejectCall()
-                    if (accepted && wasLockedWhenCallStarted && !CallManager.hasLiveCall()) finishAndRemoveFromRecents()
-                    result.success(accepted)
-                }
-                "endCall" -> {
-                    val accepted = CallManager.endCall()
-                    if (accepted && wasLockedWhenCallStarted && !CallManager.hasLiveCall()) finishAndRemoveFromRecents()
-                    result.success(accepted)
-                }
+                "rejectCall" -> result.success(CallManager.rejectCall())
+                "endCall" -> result.success(CallManager.endCall())
                 "makeCall" -> {
                     val number = call.argument<String>("number")
                     if (number != null) { result.success(makePhoneCall(number)) }
@@ -238,31 +251,12 @@ class MainActivity : FlutterActivity() {
                 "setSpeaker" -> result.success(CallManager.toggleSpeaker(call.argument<Boolean>("speaker") ?: false))
                 "setHold" -> { result.success(CallManager.setHold(call.argument<Boolean>("hold") ?: false)) }
                 "hasActiveCall" -> { result.success(CallManager.getCurrentCall() != null) }
-                "getPendingCall" -> {
-                    val incoming = pendingIncomingCall
-                    val outgoing = pendingOutgoingCall
-                    pendingIncomingCall = null
-                    pendingOutgoingCall = null
-                    if (incoming != null) {
-                        result.success(mapOf("type" to "incoming", "number" to incoming.first, "name" to incoming.second))
-                    } else if (outgoing != null) {
-                        result.success(mapOf("type" to "outgoing", "number" to outgoing.first, "name" to outgoing.second))
-                    } else {
-                        result.success(null)
+                "getPendingCall" -> result.success(null)
+                "bringCallToFront", "launchCallActivity" -> {
+                    if (!CallManager.hasLiveCall()) {
+                        result.success(false)
+                        return@setMethodCallHandler
                     }
-                }
-                "finishIfLocked" -> {
-                    if (wasLockedWhenCallStarted || isScreenLocked()) finishAndRemoveFromRecents()
-                    result.success(true)
-                }
-                "bringCallToFront" -> {
-                    val callIntent = Intent(this, CallActivity::class.java).apply {
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
-                    }
-                    startActivity(callIntent)
-                    result.success(true)
-                }
-                "launchCallActivity" -> {
                     val number = call.argument<String>("number") ?: ""
                     val name = call.argument<String>("name") ?: number
                     val incoming = call.argument<Boolean>("incoming") ?: false
@@ -442,19 +436,6 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun finishAndRemoveFromRecents() {
-        isIncomingCallMode = false
-        wasLockedWhenCallStarted = false
-        clearLockScreenFlags()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) finishAndRemoveTask() else finish()
-    }
-
-    private fun isScreenLocked(): Boolean {
-        val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        return km.isKeyguardLocked || !pm.isInteractive
-    }
-
     private fun makePhoneCall(number: String): Boolean {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CALL_PHONE), 1)
@@ -482,101 +463,19 @@ class MainActivity : FlutterActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        handleIncomingCallIntent(intent)
+        if (intent.action == MissedCallReceiver.OPEN) MissedCallReceiver.clear(this)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIncomingCallIntent(intent)
-    }
-
-    private fun setupLockScreenFlags() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(true)
-            setTurnScreenOn(true)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-            )
-        }
-    }
-
-    private fun clearLockScreenFlags() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-            setShowWhenLocked(false)
-            setTurnScreenOn(false)
-        } else {
-            @Suppress("DEPRECATION")
-            window.clearFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-            )
-        }
-    }
-
-    private fun handleIncomingCallIntent(intent: Intent?) {
-        if (intent == null) return
-        if (intent.getBooleanExtra("incoming_call", false) == true) {
-            isIncomingCallMode = true
-            wasLockedWhenCallStarted = isScreenLocked()
-            setupLockScreenFlags()
-
-            val number = intent.getStringExtra("caller_number") ?: "Unknown"
-            val name = intent.getStringExtra("caller_name") ?: ""
-
-            // Always store in companion - Flutter will pull via getPendingCall
-            pendingIncomingCall = Pair(number, name)
-            android.util.Log.d("FlutterPhone", "Stored pending incoming call: $name ($number)")
-
-            // Also try to push via method channel if engine is ready
-            val messenger = flutterEngine?.dartExecutor?.binaryMessenger
-            if (messenger != null) {
-                try {
-                    MethodChannel(messenger, CALL_CHANNEL).invokeMethod(
-                        "incomingCall", mapOf("number" to number, "name" to name)
-                    )
-                } catch (_: Exception) {}
-            }
-            intent.removeExtra("incoming_call")
-            intent.removeExtra("caller_number")
-            intent.removeExtra("caller_name")
-        }
-
-        if (intent.getBooleanExtra("outgoing_call", false) == true) {
-            wasLockedWhenCallStarted = isScreenLocked()
-            setupLockScreenFlags()
-
-            val number = intent.getStringExtra("caller_number") ?: "Unknown"
-            val name = intent.getStringExtra("caller_name") ?: number
-
-            pendingOutgoingCall = Pair(number, name)
-            android.util.Log.d("FlutterPhone", "Stored pending outgoing call: $name ($number)")
-
-            val messenger = flutterEngine?.dartExecutor?.binaryMessenger
-            if (messenger != null) {
-                try {
-                    MethodChannel(messenger, CALL_CHANNEL).invokeMethod(
-                        "outgoingCall", mapOf("number" to number, "name" to name)
-                    )
-                } catch (_: Exception) {}
-            }
-            intent.removeExtra("outgoing_call")
-            intent.removeExtra("caller_number")
-            intent.removeExtra("caller_name")
-        }
+        setIntent(intent)
+        if (intent.action == MissedCallReceiver.OPEN) MissedCallReceiver.clear(this)
     }
 
     override fun onDestroy() {
         CallManager.removeEventSink(callEventSink)
         callEventSink = null
         super.onDestroy()
-        clearLockScreenFlags()
         stopRingtonePreview()
     }
 }

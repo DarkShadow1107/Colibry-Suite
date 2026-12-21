@@ -9,6 +9,7 @@ import '../services/file_service.dart';
 import '../services/network_ftp_session.dart';
 import '../services/network_transfer.dart';
 import '../services/settings_service.dart';
+import '../services/storage_path.dart';
 import '../services/trash_service.dart';
 
 enum ViewMode { list, grid }
@@ -66,6 +67,7 @@ class FileProvider extends ChangeNotifier {
 
   String get currentPath => _currentPath;
   String? get parentPath {
+    if (atStorageRoot(_currentPath)) return null;
     final parent = p.dirname(_currentPath);
     if (parent == _currentPath) return null;
     return parent;
@@ -78,7 +80,7 @@ class FileProvider extends ChangeNotifier {
   bool get showHidden => _showHidden;
   int get trashRetentionDays => _trashRetentionDays;
   bool get isLoading => _isLoading;
-  String? get lastError => _lastError;
+  String? get lastError => _lastError == null ? null : storageMessage(_lastError!);
   String get searchQuery => _searchQuery;
   FileCategory? get categoryFilter => _categoryFilter;
   List<String> get favorites => _favorites;
@@ -107,7 +109,9 @@ class FileProvider extends ChangeNotifier {
       _trashRetentionDays = await _settingsService.getTrashRetentionDays();
 
       final savedPath = await _settingsService.getLastPath();
-      _currentPath = savedPath.isEmpty ? '/storage/emulated/0' : savedPath;
+      _currentPath = const ['', '/', '/storage', '/storage/emulated'].contains(savedPath)
+          ? await FileService.getInternalStoragePath()
+          : savedPath;
       _favorites = await _settingsService.getFavorites();
       _recentFiles.addAll((await _settingsService.getRecentFiles()).take(50));
       notifyListeners();

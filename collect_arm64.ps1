@@ -3,7 +3,7 @@
 param(
   [DateTime]$Since = [DateTime]::MinValue,
   [string[]]$Selection,
-  [string[]]$Abis = @('arm64-v8a'),
+  [string[]]$Abis = @(),
   [switch]$AllowDebugSigning,
   [switch]$ValidateOnly
 )
@@ -34,8 +34,7 @@ if ($UnknownAbis.Count -gt 0) {
 $DistPath = Join-Path $Root 'dist'
 $ResolvedApps = @(Resolve-ZenithApps -Apps $AllApps -Selection $Selection)
 if ($ValidateOnly) {
-  $ResolvedApps | Select-Object Num, Name, Dir
-  Write-Host "ABIs: $($Abis -join ', ')"
+  foreach ($App in $ResolvedApps) { Get-ColibryApks $App $Abis }
   return
 }
 
@@ -71,7 +70,7 @@ if (Test-Path -LiteralPath $DistPath -PathType Container) {
 }
 foreach ($Directory in $Registry.excludedDirectories) {
   $ExcludedName = (Split-Path -Leaf $Directory) -replace '^Colibry ', ''
-  foreach ($Abi in $Abis) {
+  foreach ($Abi in $ExpectedAbis) {
     $OldArtifact = Join-Path $DistPath "Colibry-$ExcludedName-$Abi.apk"
     if (Test-Path -LiteralPath $OldArtifact -PathType Leaf) {
       Write-Warning "Excluded app artifact remains from an earlier run: $OldArtifact. It was not collected or deleted; do not treat it as current."
@@ -85,8 +84,9 @@ $FailureMessages = [System.Collections.Generic.List[string]]::new()
 foreach ($App in $Apps) {
   $AppPath = Join-Path $Root $App.Dir
   $VersionParts = Get-ColibryRelease $AppPath
-  foreach ($Abi in $Abis) {
-    $SourceName = "Colibry-$($App.Name)-$Abi.apk"
+  foreach ($Apk in Get-ColibryApks $App $Abis) {
+    $Abi = $Apk.Abi
+    $SourceName = $Apk.Name
     $SourceApk = Join-Path (Join-Path $AppPath 'dist') $SourceName
     $Destination = Join-Path $DistPath $SourceName
     $TemporaryDestination = "$Destination.$([guid]::NewGuid().ToString('N')).tmp"
@@ -118,8 +118,8 @@ foreach ($App in $Apps) {
       if (Test-Path -LiteralPath $TemporaryDestination -PathType Leaf) {
         Remove-Item -LiteralPath $TemporaryDestination -Force -ErrorAction SilentlyContinue
       }
-      [void]$FailureMessages.Add("$($App.Name) / ${Abi}: $($_.Exception.Message)")
-      Write-Host "  MISSING, STALE, OR INVALID: $($App.Name) / $Abi. Any previous destination is unchanged unless replacement already began." -ForegroundColor Yellow
+      [void]$FailureMessages.Add("${SourceName}: $($_.Exception.Message)")
+      Write-Host "  MISSING, STALE, OR INVALID: $SourceName. Any previous destination is unchanged unless replacement already began." -ForegroundColor Yellow
     }
   }
 }

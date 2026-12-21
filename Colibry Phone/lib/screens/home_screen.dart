@@ -37,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _openMissedCalls();
     _checkDefaultDialer();
     _callStateSub = callService.onCallStateChanged.listen((_) {
       if (mounted) setState(() {});
@@ -53,8 +54,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      _openMissedCalls();
       _checkDefaultDialer();
       _refreshCallData();
+    }
+  }
+
+  Future<void> _openMissedCalls() async {
+    try {
+      final open = await platform.invokeMethod<bool>('consumeMissedCalls');
+      if (mounted && open == true) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+        _onTabChanged(1);
+      }
+    } on PlatformException {
+      // Other platforms may not have a Telecom notification.
+    } on MissingPluginException {
+      return;
     }
   }
 

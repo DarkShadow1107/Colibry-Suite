@@ -12,6 +12,7 @@ if (keystorePropertiesFile.exists()) {
 
 android {
     namespace = "com.colibry.files.wear"
+    sourceSets.getByName("main").kotlin.srcDir("../../packages/wear_common/kotlin")
     compileSdk {
         version = release(36)
     }
@@ -19,8 +20,8 @@ android {
         applicationId = "com.colibry.files.wear"
         minSdk = 30
         targetSdk = 36
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 100
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.96.0"
     }
     signingConfigs {
         create("release") {
@@ -61,4 +62,8 @@ android {
     buildFeatures {
         buildConfig = true
     }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
 }

@@ -257,6 +257,10 @@ def preview_name(app):
     return "Island" if app["Name"] == "Island" else Path(app["Dir"]).name
 
 
+def design_name(app):
+    return "Center" if app["Name"] == "Center-WearOS" else app["Name"]
+
+
 def app_outputs(app, icon):
     app_dir = app["Dir"]
     if app_dir == "Colibry Watch":
@@ -334,7 +338,7 @@ def app_outputs(app, icon):
                 yield legacy, png
 
     yield BRANDING / f"generated/{preview_name(app)}.png", original
-    if "Num" in app:
+    if "Num" in app and app.get("Target", "phone") == "phone":
         yield ROOT / "Colibry Center/assets/icons" / f'{app["Num"]}.png', png_bytes(
             art.resize((144, 144), Image.Resampling.LANCZOS)
         )
@@ -393,13 +397,26 @@ def main():
             path.write_bytes(content)
 
     for app in selected:
-        for path, content in app_outputs(app, icons[app["Name"]]):
+        for path, content in app_outputs(app, icons[design_name(app)]):
             output(path, content)
     if not excluded:
         output(BRANDING / "index.html", preview_page(selected))
+        center = {k: registry[k] for k in ("repository", "signerSha256")}
+        center["apps"] = [app for app in registry["apps"] if app.get("Target", "phone") == "phone"]
         output(ROOT / "Colibry Center/android/app/src/main/assets/suite.json",
-               json.dumps({k: registry[k] for k in ("repository", "signerSha256", "apps")},
-                          ensure_ascii=False, indent=2) + "\n")
+               json.dumps(center, ensure_ascii=False, indent=2) + "\n")
+        wear = {k: registry[k] for k in ("repository", "signerSha256")}
+        wear["apps"] = []
+        for app in registry["apps"]:
+            if app.get("Target") == "wear":
+                wear["apps"].append({**app, "Name": app["Name"].removesuffix("-WearOS")})
+            elif app["Name"] == "Watch":
+                wear["apps"].append({**app, "Target": "wear",
+                                     "Description": "Receive watch faces from Watch on your phone."})
+        assets = ROOT / "Colibry Center WearOS/app/src/main/assets"
+        output(assets / "suite.json", json.dumps(wear, ensure_ascii=False, indent=2) + "\n")
+        output(assets / "catalog-public.txt",
+               (ROOT / "Colibry Center/android/app/src/main/assets/catalog-public.txt").read_bytes())
     if failures:
         raise SystemExit("Icon derivatives out of date:\n" + "\n".join(failures))
     print(f"{'Checked' if options.check else 'Generated'} icons for {len(selected)} apps; no app builds.")

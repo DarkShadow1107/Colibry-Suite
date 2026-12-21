@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:open_file/open_file.dart';
 import 'package:path/path.dart' as p;
+import '../../services/storage_path.dart';
 import 'package:provider/provider.dart';
 
 import '../../models/network_location.dart';
@@ -1073,7 +1074,7 @@ class _NetworkLocationsScreenState extends State<NetworkLocationsScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(content: Text(storageMessage(message))));
   }
 
   @override
@@ -1615,7 +1616,7 @@ class _NetworkLocationsScreenState extends State<NetworkLocationsScreen> {
       border: Border.all(color: const Color(0x55FF4F7B)),
     ),
     child: Text(
-      _error!,
+      storageMessage(_error!),
       style: GlassTextStyles.bodySmall.copyWith(color: Colors.white),
     ),
   );

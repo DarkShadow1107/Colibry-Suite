@@ -85,10 +85,10 @@ fun ProfileScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var reminders by remember { mutableStateOf(Reminders.isEnabled(context)) }
 
-    var stepGoal by remember(profile) { mutableStateOf(profile.stepGoal) }
-    var waterGoal by remember(profile) { mutableStateOf(profile.waterGoalMl) }
-    var calorieGoal by remember(profile) { mutableStateOf(profile.calorieGoal) }
-    var sleepGoal by remember(profile) { mutableStateOf(profile.sleepGoalMin) }
+    var stepGoal by remember(profile.stepGoal) { mutableStateOf(profile.stepGoal) }
+    var waterGoal by remember(profile.waterGoalMl) { mutableStateOf(profile.waterGoalMl) }
+    var calorieGoal by remember(profile.calorieGoal) { mutableStateOf(profile.calorieGoal) }
+    var sleepGoal by remember(profile.sleepGoalMin) { mutableStateOf(profile.sleepGoalMin) }
 
     LaunchedEffect(refresh) { achievements = repository.achievements() }
 
@@ -107,18 +107,28 @@ fun ProfileScreen(
             message = "Health Connect: no permission was granted."
         } else {
             scope.launch {
-                val imported = HealthConnectManager.importRecent(context)
-                val added = if (imported == null) 0 else repository.applyHealthConnect(imported)
+                val added = try {
+                    repository.syncHealthConnect(force = true)
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null
+                }
+                if (added == null) {
+                    message = "Health Connect unavailable. Check access and try again."
+                    return@launch
+                }
                 message = buildString {
                     append("Health Connect synced · ")
                     append(added)
-                    append(" new item(s)")
+                    append(" item(s) updated")
                     if (missing.isNotEmpty()) {
                         append(" · ")
                         append(missing.size)
                         append(" permission(s) missing")
                     }
                 }
+                onProfileChanged(repository.profile())
                 onChanged()
             }
         }
@@ -434,7 +444,7 @@ fun ProfileScreen(
 
             Spacer(Modifier.height(16.dp))
             Text(
-                "Health 0.95 · Part of the Colibry suite",
+                "Health 0.96 · Part of the Colibry suite",
                 style = MaterialTheme.typography.bodySmall,
                 color = HealthColors.TextMuted,
             )

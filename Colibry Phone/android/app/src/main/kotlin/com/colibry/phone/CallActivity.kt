@@ -8,6 +8,10 @@ import android.os.Bundle
 import android.telecom.Call
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
+import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import io.flutter.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -23,8 +27,7 @@ import io.flutter.plugin.common.MethodChannel
  * connected, ended). It cannot access favorites, settings, or any other main app screens.
  * It self-terminates when the call ends.
  *
- * When the user backgrounds this activity during an active call, an ongoing notification
- * with chronometer is shown. Tapping the notification brings this activity back to front.
+ * The service maintains the call notification even when this task is hidden.
  */
 class CallActivity : FlutterActivity() {
     companion object {
@@ -33,31 +36,26 @@ class CallActivity : FlutterActivity() {
         const val CALL_EVENTS = "com.colibry.phone/call_events"
         private const val TAG = "CallActivity"
 
-        const val CHANNEL_ID = CallNotificationHelper.ONGOING_CHANNEL_ID
-        const val NOTIFICATION_ID = CallNotificationHelper.NOTIFICATION_ID
-
-        @Volatile
-        var pendingNumber: String? = null
-        @Volatile
-        var pendingName: String? = null
-        @Volatile
-        var pendingIsIncoming: Boolean = true
-
-        @Volatile
-        var isCallActivityVisible: Boolean = false
-        @Volatile
-        var callStartTime: Long = 0L
-        @Volatile
-        var activeCallName: String = ""
-        @Volatile
-        var activeCallNumber: String = ""
     }
 
+    private var isCallActivityVisible = false
+    private var earShield: View? = null
+    private var previousBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+    private val earChanged: (Boolean) -> Unit = { covered -> showEarShield(covered) }
+    private var pendingNumber: String? = null
+    private var pendingName: String? = null
+    private var pendingIsIncoming = true
+    private val callsFinished: () -> Unit = {
+        if (!CallManager.hasAnyLiveCall() && !isFinishing) {
+            val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+            clearLockScreenFlags()
+            if (CallManager.startedLocked || locked || !isCallActivityVisible) finishCallActivity()
+        }
+    }
     private var callChannel: MethodChannel? = null
     private var intentChannel: MethodChannel? = null
     private var eventChannel: EventChannel? = null
     private var eventSink: EventChannel.EventSink? = null
-    private var hasNotifiedActiveCall: Boolean = false
     private var accountPrompt: AlertDialog? = null
     private var promptedCall: Call? = null
     private val updateVisibleCall: () -> Unit = {
@@ -77,17 +75,30 @@ class CallActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // FlutterActivity.onCreate starts the engine and registers plugins.
+        // Ask Android to show the call window before that cold-start work.
+        if (CallManager.hasAnyLiveCall()) setupLockScreenFlags()
         super.onCreate(savedInstanceState)
+        if (!CallManager.hasAnyLiveCall()) {
+            finishAndRemoveTask()
+            return
+        }
+        CallManager.onCallsFinished = callsFinished
+        // Stay subscribed across onPause: turning the display off at the ear
+        // may pause the activity, but "far" must still uncover the controls.
+        CallManager.onEarCoveredChanged = earChanged
+        showEarShield(CallManager.earCovered)
         Log.d(TAG, "CallActivity onCreate called")
-        // Store intent data in static vars — Flutter will pull via getCallIntent
-        // during callEntrypoint. Do NOT try to push to Flutter here because
-        // the engine's method channel handler is not configured yet.
         handleIntent(intent)
-        setupLockScreenFlags()
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (!CallManager.hasAnyLiveCall()) {
+            finishCallActivity()
+            return
+        }
+        setupLockScreenFlags()
         setIntent(intent)
         Log.d(TAG, "CallActivity new intent received")
         handleIntent(intent)
@@ -96,45 +107,50 @@ class CallActivity : FlutterActivity() {
         sendCallDataToFlutter()
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        CallManager.callWindowFocused = hasFocus && isCallActivityVisible
+    }
+
     override fun onPause() {
         super.onPause()
+        CallManager.callWindowFocused = false
         isCallActivityVisible = false
         if (CallManager.onVisibleCallChanged === updateVisibleCall) CallManager.onVisibleCallChanged = null
         dismissAccountPrompt()
 
-        if (CallManager.hasLiveCall()) {
-            showOngoingNotification()
-        }
+        if (!CallManager.hasAnyLiveCall() && !isFinishing) finishCallActivity()
     }
 
     override fun onResume() {
         super.onResume()
-        val token = intent.data?.takeIf { it.scheme == "colibry-call" }?.schemeSpecificPart
-        if (token != null && !CallManager.hasLiveCall()) {
-            finishAndRemoveTask()
+        if (!CallManager.hasAnyLiveCall() || isFinishing) {
+            if (!isFinishing) finishCallActivity()
             return
         }
         isCallActivityVisible = true
+        CallManager.callWindowFocused = hasWindowFocus()
+        if (CallManager.getCurrentCall()?.state == Call.STATE_RINGING) setupLockScreenFlags()
         CallManager.onVisibleCallChanged = updateVisibleCall
-        hasNotifiedActiveCall = false
-        if (CallManager.hasLiveCall()) {
-            // The call screen is the only foreground call surface. Remove
-            // any background card that was posted during the transition.
-            try { CallNotificationHelper.cancel(this) } catch (_: Exception) {}
-            updateVisibleCall()
-        }
+        updateVisibleCall()
+    }
+
+    private fun snapshot(): Map<String, Any?>? {
+        val call = CallManager.getCurrentCall() ?: return null
+        return mapOf(
+            "number" to pendingNumber,
+            "name" to pendingName,
+            "incoming" to pendingIsIncoming,
+            "callId" to CallManager.notificationToken(call),
+            "photo" to CallManager.caller(call)?.photo,
+        )
     }
 
     private fun sendCallDataToFlutter() {
         val engine = flutterEngine ?: return
         try {
             val ch = MethodChannel(engine.dartExecutor.binaryMessenger, CALL_INTENT_CHANNEL)
-            ch.invokeMethod("setCallIntent", mapOf(
-                "number" to pendingNumber,
-                "name" to pendingName,
-                "incoming" to pendingIsIncoming,
-                "callId" to CallManager.getCurrentCall()?.let(CallManager::notificationToken),
-            ))
+            ch.invokeMethod("setCallIntent", snapshot() ?: return)
             Log.d(TAG, "Sent setCallIntent to Flutter: number=$pendingNumber, incoming=$pendingIsIncoming")
         } catch (e: Exception) {
             Log.e(TAG, "Error sending call data to Flutter: ${e.message}")
@@ -148,38 +164,12 @@ class CallActivity : FlutterActivity() {
             val number = details?.handle?.schemeSpecificPart ?: "Unknown"
             val matchesIntent = intent.getStringExtra("caller_number") == number
             pendingNumber = number
-            pendingName = details?.callerDisplayName
+            pendingName = CallManager.caller(call)?.name ?: details?.callerDisplayName
                 ?: intent.getStringExtra("caller_name")?.takeIf { matchesIntent } ?: number
             pendingIsIncoming = if (Build.VERSION.SDK_INT >= 29) {
                 details?.callDirection == Call.Details.DIRECTION_INCOMING
             } else call.state == Call.STATE_RINGING || (matchesIntent && intent.getBooleanExtra("incoming_call", false))
-            activeCallName = pendingName.orEmpty()
-            activeCallNumber = number
-            return
         }
-        if (intent.data?.scheme == "colibry-call") return
-        if (!intent.hasExtra("caller_number") && !intent.hasExtra("incoming_call") && !intent.hasExtra("outgoing_call")) return
-
-        val isIncoming = intent.getBooleanExtra("incoming_call", false)
-        val isOutgoing = intent.getBooleanExtra("outgoing_call", false)
-
-        pendingIsIncoming = if (isOutgoing) false else isIncoming
-        pendingNumber = intent.getStringExtra("caller_number") ?: "Unknown"
-        pendingName = intent.getStringExtra("caller_name") ?: pendingNumber ?: "Unknown"
-
-        if (!isIncoming && !isOutgoing) {
-            pendingIsIncoming = true
-        }
-
-        Log.d(TAG, "handleIntent: number=$pendingNumber, name=$pendingName, incoming=$pendingIsIncoming")
-
-        if (isOutgoing) {
-            callStartTime = System.currentTimeMillis()
-            activeCallName = pendingName ?: ""
-            activeCallNumber = pendingNumber ?: ""
-        }
-        // Do NOT call sendCallDataToFlutter() here — the caller decides when
-        // the Flutter engine is ready to receive it.
     }
 
     @Suppress("DEPRECATION")
@@ -260,19 +250,7 @@ class CallActivity : FlutterActivity() {
                     moveTaskToBack(true)
                     result.success(true)
                 }
-                "showOngoingNotification" -> {
-                    val name = call.argument<String>("name") ?: activeCallName
-                    val number = call.argument<String>("number") ?: activeCallNumber
-                    activeCallName = name
-                    activeCallNumber = number
-                    if (callStartTime == 0L) callStartTime = System.currentTimeMillis()
-                    showOngoingNotification()
-                    result.success(true)
-                }
-                "cancelNotification" -> {
-                    cancelNotification()
-                    result.success(true)
-                }
+                "getPendingCall" -> result.success(null)
                 "finishActivity" -> {
                     finishCallActivity()
                     result.success(true)
@@ -304,12 +282,7 @@ class CallActivity : FlutterActivity() {
                 "getCallIntent" -> {
                     handleIntent(intent)
                     Log.d(TAG, "getCallIntent returning: number=$pendingNumber, name=$pendingName, incoming=$pendingIsIncoming")
-                    result.success(mapOf(
-                        "number" to pendingNumber,
-                        "name" to pendingName,
-                        "incoming" to pendingIsIncoming,
-                        "callId" to CallManager.getCurrentCall()?.let(CallManager::notificationToken),
-                    ))
+                    result.success(snapshot())
                 }
                 "finish" -> {
                     Log.d(TAG, "Received finish command from Flutter")
@@ -322,30 +295,6 @@ class CallActivity : FlutterActivity() {
 
         Log.d(TAG, "Channels configured for CallActivity")
 
-        // Push call data to Flutter now that the engine is fully configured.
-        sendCallDataToFlutter()
-    }
-
-    fun showOngoingNotification() {
-        if (hasNotifiedActiveCall) return
-        if (!CallManager.hasLiveCall()) return
-
-        val call = CallManager.getCurrentCall() ?: return
-        val number = call.details?.handle?.schemeSpecificPart ?: "Unknown"
-        val name = call.details?.callerDisplayName ?: activeCallName.takeIf { activeCallNumber == number && it.isNotBlank() } ?: number
-
-        try {
-            CallNotificationHelper.show(
-                context = this,
-                name = name,
-                number = number,
-                call = call
-            )
-            hasNotifiedActiveCall = true
-            Log.d(TAG, "Ongoing notification shown: $name")
-        } catch (e: Exception) {
-            Log.e(TAG, "Error showing ongoing notification: ${e.message}")
-        }
     }
 
     private fun placePhoneCall(number: String): Boolean {
@@ -373,53 +322,81 @@ class CallActivity : FlutterActivity() {
         }
     }
 
-    private fun cancelNotification() {
-        hasNotifiedActiveCall = false
-        try { CallNotificationHelper.cancel(this) } catch (_: Exception) {}
-    }
-
+    @Suppress("DEPRECATION")
     private fun setupLockScreenFlags() {
+        val ringing = CallManager.getCurrentCall()?.state == Call.STATE_RINGING
+        val wake = ringing || !CallManager.earCovered
+        window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
+        if (wake) window.addFlags(
+            WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true)
-            setTurnScreenOn(true)
-            // The call surface must never time out: the proximity wake lock
-            // turns the screen off at the ear, but it has to come back as soon
-            // as the phone is pulled away, even from the lock screen.
-            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            @Suppress("DEPRECATION")
-            window.addFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-            )
+            setTurnScreenOn(wake)
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun showEarShield(near: Boolean) {
+        val covered = near && CallManager.getCurrentCall()?.state != Call.STATE_RINGING
+        if (covered == (earShield != null)) return
+        if (covered) {
+            if (isFinishing || isDestroyed) return
+            // Cancel a gesture already in progress before intercepting new
+            // touches. Never pass touches through to the app behind the call.
+            val now = android.os.SystemClock.uptimeMillis()
+            val cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0)
+            try { super.dispatchTouchEvent(cancel) } finally { cancel.recycle() }
+            val shield = View(this).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                isClickable = true
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }
+            earShield = shield
+            addContentView(shield, ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+            ))
+            previousBrightness = window.attributes.screenBrightness
+            window.attributes = window.attributes.apply { screenBrightness = 0.01f }
+            window.clearFlags(
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+                    WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+            )
+            if (Build.VERSION.SDK_INT >= 27) setTurnScreenOn(false)
+        } else {
+            val shield = earShield ?: return
+            (shield.parent as? ViewGroup)?.removeView(shield)
+            earShield = null
+            window.attributes = window.attributes.apply { screenBrightness = previousBrightness }
+            if (!isFinishing && CallManager.hasAnyLiveCall()) {
+                setupLockScreenFlags()
+            }
+        }
+    }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        earShield != null || super.dispatchTouchEvent(event)
+
+    @Suppress("DEPRECATION")
     private fun clearLockScreenFlags() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(false)
             setTurnScreenOn(false)
-            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        } else {
-            @Suppress("DEPRECATION")
-            window.clearFlags(
-                android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
-                android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
-                android.view.WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
-            )
         }
+        window.clearFlags(
+            android.view.WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+            android.view.WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON or
+            android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        )
     }
 
     fun finishCallActivity() {
         Log.d(TAG, "Finishing CallActivity")
-        cancelNotification()
+        if (CallManager.hasAnyLiveCall() || isFinishing) return
         clearLockScreenFlags()
         dismissAccountPrompt()
         isCallActivityVisible = false
-        callStartTime = 0L
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             finishAndRemoveTask()
         } else {
@@ -429,9 +406,8 @@ class CallActivity : FlutterActivity() {
 
     override fun onDestroy() {
         Log.d(TAG, "CallActivity destroyed")
-        if (!CallManager.hasLiveCall()) {
-            cancelNotification()
-        }
+        if (CallManager.onEarCoveredChanged === earChanged) CallManager.onEarCoveredChanged = null
+        if (CallManager.onCallsFinished === callsFinished) CallManager.onCallsFinished = null
         clearLockScreenFlags()
         isCallActivityVisible = false
         callChannel = null

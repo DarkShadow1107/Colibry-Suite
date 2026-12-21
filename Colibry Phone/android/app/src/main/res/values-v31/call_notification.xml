@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+ supplies the background, header, insets and corner mask. -->
+    <style name="CallCardCompact">
+        <item name="android:background">@android:color/transparent</item>
+    </style>
+    <style name="CallCardExpanded" parent="CallCardCompact" />
+    <style name="CallCardTitle" parent="@android:style/TextAppearance.Material.Notification.Title" />
+    <style name="CallCardSubtitle" parent="@android:style/TextAppearance.Material.Notification" />
+    <style name="CallCardTimer" parent="@android:style/TextAppearance.Material.Notification.Time" />
+</resources>

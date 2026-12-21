@@ -1,19 +1,8 @@
 <resources>
     <string name="app_name">Watch</string>
-    <string name="watch_face_name">Watch Faces</string>
-    <string name="watch_face_description">Ten animated faces, synced from the Watch phone app.</string>
-    <string name="previous_face">Previous face</string>
-    <string name="next_face">Next face</string>
-    <string name="set_face">Activate</string>
-    <string name="face_from_phone">pushed from phone</string>
-    <string name="face_local">local choice</string>
-    <string name="face_pushed">%1$s pushed</string>
-    <string name="face_meta">%1$s · %2$s</string>
-    <string name="push_nothing_yet">Send a face from the phone first.</string>
-    <string name="push_needs_wear6">Watch Face Push requires Wear OS 6.</string>
-    <string name="push_permission_hint">Allow Watch to set the active watch face.</string>
-    <string name="push_permission_denied">Permission denied. Enable it in Settings.</string>
-    <string name="push_not_installed">The pushed face is not installed yet.</string>
-    <string name="push_activated">%1$s is now active.</string>
-    <string name="push_failed">Could not activate: %1$s</string>
+    <string name="ready">Choose a face and theme in Watch on your phone.</string>
+    <string name="allow_activation">Allow activation</string>
+    <string name="push_permission_hint">Allow Watch to activate the received face.</string>
+    <string name="push_manual">Installed. Touch and hold your current watch face, then choose %1$s.</string>
+    <string name="received">Received %1$s · %2$s</string>
 </resources>

@@ -2,7 +2,7 @@ name: zenith_files
 description: "Colibry Files - a glassmorphic file manager with browsing, search, storage analysis, and file operations."
 publish_to: 'none'
 
-version: 0.95.0+95
+version: 0.96.0+100
 
 environment:
   sdk: ^3.10.4

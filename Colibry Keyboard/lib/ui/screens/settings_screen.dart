@@ -120,7 +120,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             _Feature(
               Icons.language_rounded,
               'English + Romanian',
-              'Use the globe key to switch keyboards or languages.',
+              'Hold Space to choose a keyboard or language. Slide across Space to move the cursor.',
             ),
             _Feature(
               Icons.password_rounded,

@@ -22,11 +22,9 @@ android {
         // Watch Face Push's library requires 33; the API itself needs Wear OS 6.
         minSdk = 33
         targetSdk = 36
-        if (providers.gradleProperty("colibryArm64").orNull == "true") {
-            ndk { abiFilters.add("arm64-v8a") }
-        }
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
+        ndk { abiFilters.add("armeabi-v7a") }
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 101
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.96.1"
     }
     signingConfigs {
         create("release") {
@@ -63,22 +61,21 @@ android {
 
 dependencies {
     implementation(project(":shared"))
-    implementation(libs.androidx.core.ktx)
     implementation(libs.play.services.wearable)
-    implementation(libs.androidx.wear)
     implementation(libs.androidx.wear.watchfacepush)
     implementation(libs.kotlinx.coroutines.android)
 }
 
-// The wear component is not part of the per-ABI phone artifact set, so publish
-// its universal release APK to the app's dist folder for adb/Play deployment.
+// The watch companion is collected separately from the phone splits.
 val copyWearRelease by tasks.registering(Copy::class) {
+    // The suite checks that the collected companion was staged in this run.
+    outputs.upToDateWhen { false }
     group = "build"
     description = "Copies the Wear OS APK to the Colibry Watch dist folder."
     val apkDir = layout.buildDirectory.dir("outputs/apk/release")
     from(apkDir.map { it.file("wear-release.apk").asFile })
     into(rootProject.layout.projectDirectory.dir("dist"))
-    rename { "Colibry-Watch-wear.apk" }
+    rename { "Colibry-Watch-wear-armeabi-v7a.apk" }
 }
 
 tasks.matching { it.name == "assembleRelease" }.configureEach {

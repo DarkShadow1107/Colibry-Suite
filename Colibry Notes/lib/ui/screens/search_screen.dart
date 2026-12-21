@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../models/note_query.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -23,9 +25,23 @@ class _SearchScreenState extends State<SearchScreen> {
   String _folderFilter = '';
   String _labelFilter = '';
   DateTimeRange? _dateRange;
+  Timer? _debounce;
+  NoteQuery _query = NoteQuery('');
+  bool _tasksOnly = false;
+
+  void _search(String text, {bool immediate = false}) {
+    _debounce?.cancel();
+    void apply() => setState(() => _query = NoteQuery(text));
+    if (text.isEmpty || immediate) {
+      apply();
+    } else {
+      _debounce = Timer(const Duration(milliseconds: 140), apply);
+    }
+  }
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _searchController.dispose();
     super.dispose();
   }
@@ -37,13 +53,11 @@ class _SearchScreenState extends State<SearchScreen> {
     final foldersProvider = context.watch<FoldersProvider>();
     final theme = themeSettings.currentTheme;
 
-    final query = _searchController.text.trim().toLowerCase();
     final range = _dateRange;
     final end = range?.end;
     final endExclusive = end == null
         ? null
         : DateTime(end.year, end.month, end.day + 1);
-    bool matches(String text) => text.toLowerCase().contains(query);
     final results = notesProvider.allNotes.where((note) {
       if (note.isTrashed ||
           (_folderFilter.isNotEmpty && note.folderId != _folderFilter) ||
@@ -55,12 +69,10 @@ class _SearchScreenState extends State<SearchScreen> {
               !note.updatedAt.isBefore(endExclusive!))) {
         return false;
       }
-      return query.isEmpty ||
-          matches(note.title) ||
-          matches(note.content) ||
-          note.labels.any(matches) ||
-          note.checklistItems.any((item) => matches(item.text)) ||
-          note.attachments.any((attachment) => matches(attachment.name));
+      if (_tasksOnly && !note.checklistItems.any((item) => !item.isDone)) {
+        return false;
+      }
+      return _query.matches(note);
     }).toList()..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
 
     return Scaffold(
@@ -85,12 +97,24 @@ class _SearchScreenState extends State<SearchScreen> {
                     foldersProvider,
                   ),
                   const SizedBox(height: 10),
-                  Text(
-                    '${results.length} RESULT${results.length == 1 ? '' : 'S'}',
-                    style: GlassTextStyles.labelSmall.copyWith(
-                      color: theme.secondary,
-                      fontSize: 10,
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${results.length} RESULT${results.length == 1 ? '' : 'S'}',
+                          style: GlassTextStyles.labelSmall.copyWith(
+                            color: theme.secondary,
+                            fontSize: 10,
+                          ),
+                        ),
+                      ),
+                      FilterChip(
+                        label: const Text('Open tasks'),
+                        selected: _tasksOnly,
+                        onSelected: (value) =>
+                            setState(() => _tasksOnly = value),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 8),
                   Expanded(
@@ -193,7 +217,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 isDense: true,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
-              onChanged: (_) => setState(() {}),
+              onChanged: _search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (value) => _search(value, immediate: true),
               autofocus: true,
             ),
           ),
@@ -202,7 +228,7 @@ class _SearchScreenState extends State<SearchScreen> {
               tooltip: 'Clear search',
               onPressed: () {
                 _searchController.clear();
-                setState(() {});
+                _search('');
               },
               icon: const Icon(
                 LucideIcons.x,

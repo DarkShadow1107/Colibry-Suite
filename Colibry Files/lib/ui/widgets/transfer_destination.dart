@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:path/path.dart' as p;
+import '../../services/storage_path.dart';
 
 import '../../providers/file_provider.dart';
 
@@ -60,7 +61,7 @@ Future<void> showTransferDestination(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(issue ?? 'Transfer complete')));
+      ).showSnackBar(SnackBar(content: Text(storageMessage(issue ?? 'Transfer complete'))));
     }
   } catch (_) {
     if (context.mounted) {
@@ -128,12 +129,12 @@ class _LocalFolderPickerState extends State<_LocalFolderPicker> {
                 children: [
                   IconButton(
                     tooltip: 'Up one folder',
-                    onPressed: parent == _path ? null : () => _open(parent),
+                    onPressed: parent == _path || atStorageRoot(_path) ? null : () => _open(parent),
                     icon: const Icon(LucideIcons.arrowUp),
                   ),
                   Expanded(
                     child: Text(
-                      _path,
+                      storageLabel(_path),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),

@@ -1,4 +1,5 @@
 {
+  "Agent": { "source": "../Colibry Agent/icon.png" },
   "Phone": { "sheet_crop": [108, 41] },
   "Notes": { "sheet_crop": [397, 41] },
   "Island": { "sheet_crop": [681, 41] },

@@ -23,8 +23,8 @@ class AppInfo {
   /// The single source of truth for app metadata.  Bumped together with the
   /// `version:` line in `pubspec.yaml`.
   static const AppInfo current = AppInfo(
-    version: '0.95.0',
-    build: '95',
+    version: '0.96.0',
+    build: '100',
     channel: 'beta',
     packageName: 'com.colibry.gallery',
   );

@@ -1,7 +1,7 @@
 name: zenith_pdf
 description: "Colibry PDF - A PDFBox-powered, glassmorphic PDF reader"
 publish_to: 'none'
-version: 0.95.0+95
+version: 0.96.0+100
 
 environment:
   sdk: ^3.10.4

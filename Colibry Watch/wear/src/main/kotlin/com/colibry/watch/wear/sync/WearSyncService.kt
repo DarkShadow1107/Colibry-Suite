@@ -1,225 +1,75 @@
 package com.colibry.watch.wear.sync
 
-import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.ParcelFileDescriptor
-import androidx.wear.watchfacepush.WatchFacePushManager
-import androidx.wear.watchfacepush.WatchFacePushManagerFactory
-import com.colibry.watch.shared.SuiteTheme
 import com.colibry.watch.shared.SyncContract
 import com.colibry.watch.shared.WatchConfig
-import com.colibry.watch.shared.WatchFaceId
-import com.colibry.watch.wear.WatchPreferences
-import com.colibry.watch.wear.WearFacePickerActivity
-import com.google.android.gms.wearable.DataEvent
-import com.google.android.gms.wearable.DataEventBuffer
-import com.google.android.gms.wearable.DataMap
-import com.google.android.gms.wearable.MessageEvent
-import com.google.android.gms.wearable.Wearable
+import com.colibry.watch.wear.FaceInstaller
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.TaskCompletionSource
 import com.google.android.gms.wearable.WearableListenerService
-import java.io.File
+import java.io.DataInputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/**
- * Wear-side bridge for Watch Face Push.
- *
- * The phone sends the Watch Face Format APK through the Wear Data Layer and
- * asks this service to install it. The service is the component that owns the
- * system [WatchFacePushManager] call; the pushed watch face itself is not a
- * separately installed app the user has to launch.
- */
 class WearSyncService : WearableListenerService() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val pushManager: WatchFacePushManager by lazy {
-        WatchFacePushManagerFactory.createWatchFacePushManager(this)
-    }
-
-    override fun onCreate() {
-        super.onCreate()
-        WearSync.advertise(this)
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
-    }
-
-    override fun onDataChanged(dataEvents: DataEventBuffer) {
-        val preferences = WatchPreferences(this)
-        for (event in dataEvents) {
-            if (event.type != DataEvent.TYPE_CHANGED) continue
-            val item = event.dataItem
-            if (item.uri.path != SyncContract.PATH_CONFIG) continue
-            val data = DataMap.fromByteArray(item.data ?: continue)
-            val config = WatchConfig(
-                face = WatchFaceId.byKey(data.getString(SyncContract.KEY_FACE)),
-                theme = SuiteTheme.byId(data.getString(SyncContract.KEY_THEME)),
-                revision = data.getLong(SyncContract.KEY_REVISION),
-            )
-            preferences.config = config
-            preferences.lastSyncAt = System.currentTimeMillis()
-            WearSync.publishStatus(this, config, ack = true)
-        }
-    }
-
-    override fun onMessageReceived(messageEvent: MessageEvent) {
-        val node = messageEvent.sourceNodeId ?: return
-        when (messageEvent.path) {
-            SyncContract.PATH_WATCHFACE_INSTALL -> {
-                val payload = messageEvent.data
-                scope.launch { install(node, payload) }
-            }
-            SyncContract.PATH_WATCHFACE_ACTIVATE -> scope.launch { activate(node) }
-            SyncContract.PATH_REQUEST_STATUS -> scope.launch {
-                val preferences = WatchPreferences(this@WearSyncService)
-                WearSync.publishStatus(this@WearSyncService, preferences.config, ack = true)
-                status(node, "face:${preferences.pushedFace.ifEmpty { preferences.config.face.key }}")
-            }
-            SyncContract.PATH_CONFIG -> {
-                val config = WatchConfig.decode(messageEvent.data.toString(Charsets.UTF_8))
-                val preferences = WatchPreferences(this)
-                preferences.config = config
-                preferences.lastSyncAt = System.currentTimeMillis()
-                WearSync.publishStatus(this, config, ack = true)
-            }
-        }
-    }
-
-    /**
-     * Payload: `face\nvalidationToken\nactivate\n` followed by the raw APK.
-     * MessageClient keeps the whole transfer in one ordered message, which is
-     * reliable for the small Watch Face Format packages.
-     */
-    private suspend fun install(node: String, payload: ByteArray) {
-        fun nextSeparator(start: Int): Int {
-            var index = start
-            while (index < payload.size) {
-                if (payload[index] == '\n'.code.toByte()) return index
-                index++
-            }
-            return -1
-        }
-
-        val first = nextSeparator(0)
-        val second = if (first >= 0) nextSeparator(first + 1) else -1
-        val third = if (second >= 0) nextSeparator(second + 1) else -1
-        if (first < 0 || second < 0 || third < 0) {
-            status(node, "error:malformed-package")
-            return
-        }
-        val face = payload.decodeToString(0, first)
-        val token = payload.decodeToString(first + 1, second)
-        val activate = payload.decodeToString(second + 1, third).toBoolean()
-        val apkBytes = payload.copyOfRange(third + 1, payload.size)
-        if (face.isEmpty() || token.isEmpty() || apkBytes.isEmpty()) {
-            status(node, "error:malformed-package")
-            return
-        }
-
-        val preferences = WatchPreferences(this)
-        val facePackage = "$packageName.watchfacepush.$face"
-        val directory = File(filesDir, "watchface-push").apply { mkdirs() }
-        val apk = File(directory, "$face.apk")
-        apk.writeBytes(apkBytes)
-        try {
-            ParcelFileDescriptor.open(apk, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
-                val installed = pushManager.listWatchFaces().installedWatchFaceDetails
-                val existing = installed.firstOrNull { it.packageName == facePackage }
-                val slotId = if (existing != null) {
-                    pushManager.updateWatchFace(existing.slotId, descriptor, token)
-                    existing.slotId
+    override fun onRequest(nodeId: String, path: String, request: ByteArray): Task<ByteArray> {
+        val reply = TaskCompletionSource<ByteArray>()
+        val app = applicationContext
+        scope.launch {
+            val result = try {
+                if (path != SyncContract.PATH_PACKAGE) {
+                    "error:Update Watch on your phone."
                 } else {
-                    pushManager.addWatchFace(descriptor, token).slotId
+                    val face = receive(nodeId, request)
+                    if (face == null) "next"
+                    else FaceInstaller.apply(app, face.config, face.token, face.bytes)
                 }
-                preferences.pushedFace = face
-                preferences.lastPushStatus = "Installed $face"
-                if (activate) {
-                    if (hasActivePermission()) {
-                        pushManager.setWatchFaceAsActive(slotId)
-                        preferences.lastPushStatus = "Activated $face"
-                        status(node, "active:$face")
-                    } else {
-                        status(node, "permission-required:$face")
-                        openPushActivity()
-                    }
-                } else {
-                    status(node, "installed:$face")
-                }
+            } catch (_: Exception) {
+                "error:Transfer interrupted. Send the face again."
             }
-        } catch (error: WatchFacePushManager.AddWatchFaceException) {
-            status(node, "error:add-failed:${error.message}")
-        } catch (error: WatchFacePushManager.UpdateWatchFaceException) {
-            status(node, "error:update-failed:${error.message}")
-        } catch (error: WatchFacePushManager.SetWatchFaceAsActiveException) {
-            status(node, "error:activate-failed:${error.message}")
-        } catch (error: WatchFacePushManager.ListWatchFacesException) {
-            status(node, "error:list-failed:${error.message}")
-        } catch (error: Exception) {
-            status(node, "error:${error.message}")
-        } finally {
-            apk.delete()
+            reply.setResult(result.toByteArray())
         }
+        return reply.task
     }
 
-    private suspend fun activate(node: String) {
-        val preferences = WatchPreferences(this)
-        val face = preferences.pushedFace
-        if (face.isEmpty()) {
-            status(node, "error:nothing-pushed")
-            return
-        }
-        if (!hasActivePermission()) {
-            status(node, "permission-required:$face")
-            openPushActivity()
-            return
-        }
-        val facePackage = "$packageName.watchfacepush.$face"
-        try {
-            val slot = pushManager.listWatchFaces().installedWatchFaceDetails
-                .firstOrNull { it.packageName == facePackage }
-            if (slot == null) {
-                status(node, "error:not-installed")
-                return
+    // The listener service may be recreated between RPCs. Keep at most one
+    // partial package in memory and discard it if the phone disconnects.
+    private class Transfer(val node: String, val config: WatchConfig, val token: String, size: Int) {
+        val bytes = ByteArray(size)
+        var offset = 0
+    }
+
+    private companion object Inbox {
+        val scope = CoroutineScope(Dispatchers.IO)
+        var incoming: Transfer? = null
+        var expiry: Job? = null
+
+        @Synchronized
+        fun receive(node: String, request: ByteArray): Transfer? {
+            val input = DataInputStream(request.inputStream())
+            val config = requireNotNull(WatchConfig.selection(input.readUTF()))
+            val token = input.readUTF()
+            val size = input.readInt()
+            val start = input.readInt()
+            require(token.isNotBlank() && size in 1..SyncContract.MAX_PACKAGE_BYTES)
+            require(start in 0 until size && input.available() == minOf(size - start, SyncContract.CHUNK_BYTES))
+            val face = if (start == 0) Transfer(node, config, token, size) else requireNotNull(incoming)
+            require(face.node == node && face.config == config && face.token == token &&
+                face.bytes.size == size && face.offset == start)
+            val count = input.available()
+            input.readFully(face.bytes, start, count)
+            face.offset += count
+            expiry?.cancel()
+            incoming = null
+            if (face.offset == size) return face
+            incoming = face
+            expiry = scope.launch {
+                delay(60_000)
+                synchronized(Inbox) { if (incoming === face) incoming = null }
             }
-            pushManager.setWatchFaceAsActive(slot.slotId)
-            preferences.lastPushStatus = "Activated $face"
-            status(node, "active:$face")
-        } catch (error: WatchFacePushManager.SetWatchFaceAsActiveException) {
-            status(node, "error:activate-failed:${error.message}")
-        } catch (error: WatchFacePushManager.ListWatchFacesException) {
-            status(node, "error:list-failed:${error.message}")
+            return null
         }
-    }
-
-    private suspend fun status(node: String, payload: String) {
-        runCatching {
-            Wearable.getMessageClient(this)
-                .sendMessage(node, SyncContract.PATH_WATCHFACE_STATUS, payload.toByteArray(Charsets.UTF_8))
-                .await()
-        }
-    }
-
-    private fun hasActivePermission(): Boolean =
-        checkSelfPermission(PERMISSION_SET_ACTIVE) == PackageManager.PERMISSION_GRANTED
-
-    private fun openPushActivity() {
-        try {
-            startActivity(
-                Intent(this, WearFacePickerActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    .putExtra(WearFacePickerActivity.EXTRA_ACTIVATE, true),
-            )
-        } catch (_: Exception) {
-            // Background activity starts can be restricted; the phone also
-            // shows guidance for opening the watch app manually.
-        }
-    }
-
-    private companion object {
-        const val PERMISSION_SET_ACTIVE = "com.google.wear.permission.SET_PUSHED_WATCH_FACE_AS_ACTIVE"
     }
 }

@@ -504,7 +504,7 @@ class _SettingsSheetContentState extends State<_SettingsSheetContent> {
                             ),
                           ),
                           Text(
-                            'Version 0.95 Beta',
+                            'Version 0.96 Beta',
                             style: GlassTextStyles.bodySmall.copyWith(
                               fontSize: 11,
                             ),

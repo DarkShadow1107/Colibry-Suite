@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:zenith_ui/zenith_ui.dart';
 
 import '../models/game_definition.dart';
@@ -1394,11 +1395,48 @@ class SpaceOrbitGame extends StatefulWidget {
   State<SpaceOrbitGame> createState() => _SpaceOrbitGameState();
 }
 
+// Keep the original physics step, but present at most once per display frame.
+class _GameClock extends ChangeNotifier {
+  _GameClock(this.step);
+  final VoidCallback step;
+  late final _ticker = Ticker(_tick);
+  int _last = 0;
+  int _carry = 0;
+
+  void start() {
+    if (_ticker.isActive) return;
+    _last = 0;
+    _ticker.start();
+  }
+
+  void stop({bool reset = false}) {
+    _ticker.stop();
+    if (reset) _carry = 0;
+  }
+
+  void _tick(Duration elapsed) {
+    _carry += (elapsed.inMicroseconds - _last).clamp(0, 90000);
+    _last = elapsed.inMicroseconds;
+    if (_carry < 30000) return;
+    while (_ticker.isActive && _carry >= 30000) {
+      _carry -= 30000;
+      step();
+    }
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    super.dispose();
+  }
+}
+
 class _SpaceOrbitGameState extends State<SpaceOrbitGame>
     with GameLifecycleState<SpaceOrbitGame> {
   final _random = math.Random();
-  Timer? _loop;
-  Timer? _spawner;
+  late final _clock = _GameClock(_update);
+  int _spawnMs = 0;
   final _bullets = <_OrbitBullet>[];
   final _enemies = <_OrbitEnemy>[];
   double _shipX = 0.5;
@@ -1416,36 +1454,23 @@ class _SpaceOrbitGameState extends State<SpaceOrbitGame>
 
   @override
   void dispose() {
-    _loop?.cancel();
-    _spawner?.cancel();
+    _clock.dispose();
     super.dispose();
   }
 
   @override
   void onGamePaused() {
-    _loop?.cancel();
-    _spawner?.cancel();
-    _loop = null;
-    _spawner = null;
+    _clock.stop();
   }
 
   @override
   void onGameResumed() {
-    if (_running && _loop == null && _spawner == null) {
-      _loop = Timer.periodic(
-        const Duration(milliseconds: 30),
-        (_) => _update(),
-      );
-      _spawner = Timer.periodic(
-        const Duration(milliseconds: 850),
-        (_) => _spawnEnemy(),
-      );
-    }
+    if (_running) _clock.start();
   }
 
   void _start() {
-    _loop?.cancel();
-    _spawner?.cancel();
+    _clock.stop(reset: true);
+    _spawnMs = 0;
     _bullets.clear();
     _enemies.clear();
     _shipX = 0.5;
@@ -1454,11 +1479,7 @@ class _SpaceOrbitGameState extends State<SpaceOrbitGame>
     _wave = 1;
     _running = true;
     _recorded = false;
-    _loop = Timer.periodic(const Duration(milliseconds: 30), (_) => _update());
-    _spawner = Timer.periodic(
-      const Duration(milliseconds: 850),
-      (_) => _spawnEnemy(),
-    );
+    if (!gameAppPaused) _clock.start();
     _spawnEnemy();
     if (mounted) setState(() {});
   }
@@ -1482,6 +1503,12 @@ class _SpaceOrbitGameState extends State<SpaceOrbitGame>
 
   void _update() {
     if (!mounted || !_running) return;
+    final previous = (_score, _lives);
+    _spawnMs += 30;
+    if (_spawnMs >= 850) {
+      _spawnMs -= 850;
+      _spawnEnemy();
+    }
     for (final bullet in _bullets) {
       bullet.y -= 0.018;
     }
@@ -1516,14 +1543,13 @@ class _SpaceOrbitGameState extends State<SpaceOrbitGame>
         }
       }
     }
-    setState(() {});
+    if (previous != (_score, _lives)) setState(() {});
   }
 
   void _finish() {
     if (!_running) return;
     _running = false;
-    _loop?.cancel();
-    _spawner?.cancel();
+    _clock.stop();
     if (!_recorded) {
       _recorded = true;
       unawaited(gameStats.recordPlay(widget.definition.storageKey));
@@ -1578,12 +1604,15 @@ class _SpaceOrbitGameState extends State<SpaceOrbitGame>
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          CustomPaint(
-                            painter: _OrbitPainter(
-                              bullets: _bullets,
-                              enemies: _enemies,
-                              shipX: _shipX,
-                              accent: accent,
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _OrbitPainter(
+                                repaint: _clock,
+                                bullets: _bullets,
+                                enemies: _enemies,
+                                shipX: _shipX,
+                                accent: accent,
+                              ),
                             ),
                           ),
                           if (!_running)
@@ -1654,6 +1683,7 @@ class _OrbitPainter extends CustomPainter {
   final Color accent;
 
   const _OrbitPainter({
+    required super.repaint,
     required this.bullets,
     required this.enemies,
     required this.shipX,
@@ -1728,7 +1758,7 @@ class FlappyJetGame extends StatefulWidget {
 class _FlappyJetGameState extends State<FlappyJetGame>
     with GameLifecycleState<FlappyJetGame> {
   final _random = math.Random();
-  Timer? _timer;
+  late final _clock = _GameClock(_update);
   final _pipes = <_FlappyPipe>[];
   double _birdY = 0.5;
   double _velocity = 0;
@@ -1747,28 +1777,22 @@ class _FlappyJetGameState extends State<FlappyJetGame>
 
   @override
   void dispose() {
-    _timer?.cancel();
+    _clock.dispose();
     super.dispose();
   }
 
   @override
   void onGamePaused() {
-    _timer?.cancel();
-    _timer = null;
+    _clock.stop();
   }
 
   @override
   void onGameResumed() {
-    if (_started && !_gameOver && _timer == null) {
-      _timer = Timer.periodic(
-        const Duration(milliseconds: 30),
-        (_) => _update(),
-      );
-    }
+    if (_started && !_gameOver) _clock.start();
   }
 
   void _reset() {
-    _timer?.cancel();
+    _clock.stop(reset: true);
     _pipes
       ..clear()
       ..add(_newPipe(1.2));
@@ -1791,13 +1815,10 @@ class _FlappyJetGameState extends State<FlappyJetGame>
     }
     if (!_started) {
       _started = true;
-      _timer = Timer.periodic(
-        const Duration(milliseconds: 30),
-        (_) => _update(),
-      );
+      if (!gameAppPaused) _clock.start();
+      setState(() {});
     }
     _velocity = -0.032;
-    setState(() {});
   }
 
   void _update() {
@@ -1811,10 +1832,6 @@ class _FlappyJetGameState extends State<FlappyJetGame>
     if (_pipes.last.x < 0.5) _pipes.add(_newPipe(1.12));
     _pipes.removeWhere((pipe) => pipe.x < -0.25);
     for (final pipe in _pipes) {
-      if (!pipe.passed && pipe.x < 0.2) {
-        pipe.passed = true;
-        _score++;
-      }
       final horizontallyClose = pipe.x + 0.14 > 0.16 && pipe.x < 0.23;
       final top = pipe.gap - 0.18;
       final bottom = pipe.gap + 0.18;
@@ -1822,18 +1839,21 @@ class _FlappyJetGameState extends State<FlappyJetGame>
         _finish();
         return;
       }
+      if (!pipe.passed && pipe.x + 0.14 <= 0.16) {
+        pipe.passed = true;
+        setState(() => _score++);
+      }
     }
     if (_birdY < 0.04 || _birdY > 0.9) {
       _finish();
       return;
     }
-    setState(() {});
   }
 
   void _finish() {
     if (_gameOver) return;
     _gameOver = true;
-    _timer?.cancel();
+    _clock.stop();
     if (!_recorded) {
       _recorded = true;
       unawaited(gameStats.recordPlay(widget.definition.storageKey));
@@ -1887,11 +1907,14 @@ class _FlappyJetGameState extends State<FlappyJetGame>
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
-                          CustomPaint(
-                            painter: _FlappyPainter(
-                              birdY: _birdY,
-                              pipes: _pipes,
-                              accent: accent,
+                          RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _FlappyPainter(
+                                repaint: _clock,
+                                birdY: () => _birdY,
+                                pipes: _pipes,
+                                accent: accent,
+                              ),
                             ),
                           ),
                           if (!_started || _gameOver)
@@ -1944,11 +1967,12 @@ class _FlappyPipe {
 }
 
 class _FlappyPainter extends CustomPainter {
-  final double birdY;
+  final double Function() birdY;
   final List<_FlappyPipe> pipes;
   final Color accent;
 
   const _FlappyPainter({
+    required super.repaint,
     required this.birdY,
     required this.pipes,
     required this.accent,
@@ -1999,7 +2023,7 @@ class _FlappyPainter extends CustomPainter {
         Paint()..color = const Color(0xFF00FF88),
       );
     }
-    final center = Offset(size.width * 0.2, size.height * birdY);
+    final center = Offset(size.width * 0.2, size.height * birdY());
     final jet =
         Path()
           ..moveTo(center.dx + 17, center.dy)

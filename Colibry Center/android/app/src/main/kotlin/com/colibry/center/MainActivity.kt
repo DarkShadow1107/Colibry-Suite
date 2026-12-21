@@ -19,6 +19,7 @@ class MainActivity : FlutterActivity() {
     private lateinit var channel: MethodChannel
     @Volatile private var canceled = false
     private var pending: MethodChannel.Result? = null
+    private var installing: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -91,6 +92,7 @@ class MainActivity : FlutterActivity() {
                                                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                     .putExtra(Intent.EXTRA_RETURN_RESULT, true)
                                                 startActivityForResult(install, 92)
+                                                installing = id
                                                 pending = result
                                             } catch (e: Exception) { fail(e) }
                                         }
@@ -105,9 +107,12 @@ class MainActivity : FlutterActivity() {
                                                     check(!canceled && !isDestroyed) { "Download canceled" }
                                                     if (total - last >= 262144) {
                                                         last = total
-                                                        runOnUiThread { channel.invokeMethod("progress", total) }
+                                                        runOnUiThread {
+                                                            if (!isDestroyed && !canceled) channel.invokeMethod("progress", total)
+                                                        }
                                                     }
                                                 }
+                                                check(!canceled && !isDestroyed) { "Download canceled" }
                                             }
                                         }
                                         result.success(null)
@@ -129,6 +134,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == 92) {
+            installing?.let { id -> executor.execute { store.removeInstalledDownload(id) } }
+            installing = null
+        }
         if (requestCode == 91 || requestCode == 92) {
             pending?.success(if (requestCode == 91) packageManager.canRequestPackageInstalls() else resultCode == Activity.RESULT_OK)
             pending = null
@@ -137,6 +146,9 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         canceled = true
+        if (::channel.isInitialized) channel.setMethodCallHandler(null)
+        pending?.error("closed", "Center was closed. Check the installed version.", null)
+        pending = null
         executor.shutdown()
         super.onDestroy()
     }

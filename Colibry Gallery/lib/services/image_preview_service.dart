@@ -26,13 +26,14 @@ Uint8List? _downscaleImage(List<Object> args) {
     final bytes = args[0] as Uint8List;
     final maxDimension = (args[1] as int).clamp(256, 4096);
     final quality = (args[2] as int).clamp(60, 95);
-    final decoded = img.decodeImage(bytes);
-    if (decoded == null) return null;
+    final source = img.decodeImage(bytes);
+    if (source == null) return null;
+    final decoded = img.bakeOrientation(source);
 
     final longest = decoded.width > decoded.height
         ? decoded.width
         : decoded.height;
-    if (longest <= maxDimension) return bytes;
+    if (longest <= maxDimension) return img.encodeJpg(decoded, quality: quality);
 
     final scale = maxDimension / longest;
     final resized = img.copyResize(

@@ -1,0 +1,54 @@
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Scene backgroundColor="#ff000000">
+    <Group name="interactive" x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <PartImage x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+        <Image resource="dial" />
+      </PartImage>
+      <PartImage x="95" y="292" width="260" height="10" pivotX="0" pivotY="0.5">
+        <Variant mode="AMBIENT" target="alpha" value="0" />
+        <Transform target="scaleX" value="[STEP_PERCENT] / 100.0" />
+        <Image resource="progress" />
+      </PartImage>
+      <DigitalClock x="35" y="66" width="380" height="90">
+        <TimeText x="0" y="0" width="380" height="90" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+          <Font family="SYNC_TO_DEVICE" size="63" weight="NORMAL" color="#ffffff" />
+        </TimeText>
+      </DigitalClock>
+      <PartText x="35" y="146" width="380" height="32">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="22" weight="NORMAL" color="#ccd0dd"><Template>%s · %d %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText x="78" y="192" width="294" height="98">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="68" weight="BOLD" color="#ffffff"><Template>%d<Parameter expression="[STEP_COUNT]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText x="98" y="338" width="128" height="38">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="26" weight="BOLD" color="#ffffff"><Template>%d%%<Parameter expression="[STEP_PERCENT]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText x="224" y="338" width="128" height="38">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="26" weight="BOLD" color="#ffffff"><Template>%d<Parameter expression="[STEP_GOAL]" /></Template></Font>
+        </Text>
+      </PartText>
+    </Group>
+    <Group name="ambient" x="0" y="0" width="450" height="450" alpha="0">
+      <Variant mode="AMBIENT" target="alpha" value="255" />
+      <DigitalClock x="35" y="100" width="380" height="90">
+        <TimeText x="0" y="0" width="380" height="90" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+          <Font family="SYNC_TO_DEVICE" size="63" weight="LIGHT" color="#959da8" />
+        </TimeText>
+      </DigitalClock>
+      <PartText x="85" y="312" width="280" height="28">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="20" weight="NORMAL" color="#737b86"><Template>%s · %d %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font>
+        </Text>
+      </PartText>
+    </Group>
+  </Scene>
+</WatchFace>

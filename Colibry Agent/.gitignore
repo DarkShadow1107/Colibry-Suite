@@ -1,0 +1,4 @@
+.cxx/
+*.gguf
+*.part
+*.onnx

@@ -397,7 +397,7 @@ class _StorageScreenState extends State<StorageScreen> {
                             ),
                           ),
                           Text(
-                            loc.path,
+                            loc.isPrimary ? 'On this device' : 'External storage',
                             style: GlassTextStyles.bodySmall.copyWith(
                               color: GlassColors.textMuted,
                               fontSize: 10,

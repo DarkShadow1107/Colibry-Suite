@@ -1,0 +1,49 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "progress",
+    "x": 95,
+    "y": 270,
+    "w": 260,
+    "h": 10,
+    "motion": "progress",
+    "speed": 0
+  },
+  {
+    "kind": "progress",
+    "x": 225,
+    "y": 151,
+    "size": 38,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 128
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 222,
+    "size": 74,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 380
+  },
+  {
+    "kind": "steps",
+    "x": 225,
+    "y": 344,
+    "size": 36,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 128
+  }
+]

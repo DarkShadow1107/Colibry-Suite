@@ -1,0 +1,33 @@
+{
+  "repository": "DarkShadow1107/Colibry-Suite",
+  "signerSha256": "69c7d694eff9af7c9c68a94981fb7967215c05e639bc6f543446d802db2e7f1d",
+  "apps": [
+    {
+      "Num": 15,
+      "Dir": "Colibry Watch",
+      "Name": "Watch",
+      "Type": "native",
+      "Package": "com.colibry.watch",
+      "Description": "Receive watch faces from Watch on your phone.",
+      "Target": "wear"
+    },
+    {
+      "Num": 18,
+      "Dir": "Colibry Files WearOS",
+      "Name": "Files",
+      "Target": "wear",
+      "Type": "native",
+      "Package": "com.colibry.files.wear",
+      "Description": "Browse an FTP server, install APKs and manage files on your watch."
+    },
+    {
+      "Num": 21,
+      "Dir": "Colibry Center WearOS",
+      "Name": "Center",
+      "Target": "wear",
+      "Type": "native",
+      "Package": "com.colibry.center.wear",
+      "Description": "Install and update verified Colibry apps directly on your watch."
+    }
+  ]
+}

@@ -3,7 +3,7 @@
 [![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
 [![Dart](https://img.shields.io/badge/Dart-3.x-0175C2?logo=dart&logoColor=white)](https://dart.dev)
 [![Android](https://img.shields.io/badge/Android-7%2B%20(API%2024)-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
-[![Version](https://img.shields.io/badge/Version-0.95--Beta-orange)](#)
+[![Version](https://img.shields.io/badge/Version-0.96.3--Beta-orange)](#)
 
 A modern, glass-morphism phone dialer and contact management app built with Flutter for Android.
 
@@ -25,6 +25,25 @@ A modern, glass-morphism phone dialer and contact management app built with Flut
 - In-call DTMF keypad
 
 ### Call Experience
+- Incoming calls request their window even with a covered proximity sensor.
+  If Android keeps the panel dark, Phone retries when uncovered.
+- Android 12+ supplies the call notification background and text colors.
+- For a persistent **Decline / Answer** banner over navigation and other
+  apps, allow **Settings → Permissions → Display over other apps** and use
+  **Automatic** or **Heads-up card**. The banner stays until ringing ends
+  and leaves the rest of the screen usable. Android handles alerts on the
+  lock screen, during Do Not Disturb, and without overlay access. Some
+  apps and system screens can hide overlays.
+- Incoming calls use one notification without periodic reposts. On Android
+  16+, the system plays the default ringtone unless a custom tone or
+  ringtone volume gesture needs the local player. Do Not Disturb still applies.
+- Pickup quieting checks for a stable resting position, lift and sustained
+  tilt during the same ring. Pocket mode can boost the current player while
+  the proximity sensor is covered. Neither feature changes the system slider.
+  If a previous release left it low, use **Settings → Sound & Vibration →
+  Ring volume** to choose your preferred level once.
+- Calls prefer the handset when the initial route is speaker. Connected
+  headsets and explicit speaker choices are preserved.
 - Animated call backgrounds (Gradient, Pulse, Wave, Particles, Aurora, Mesh, Custom image)
 - Call control buttons: mute, speaker, hold, keypad
 - Proximity-aware call screen: the display turns off at the ear and wakes as
@@ -108,4 +127,4 @@ See [iOS_Port.md](iOS_Port.md) for the full iOS porting plan.
 
 ---
 
-*Version 0.95 Beta — Android 7+ (API 24)*
+*Version 0.96.3 Beta - Android 7+ (API 24)*

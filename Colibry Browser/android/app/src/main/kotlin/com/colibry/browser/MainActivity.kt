@@ -9,6 +9,7 @@ import org.mozilla.geckoview.GeckoRuntime
 import org.mozilla.geckoview.StorageController
 
 class MainActivity : FlutterActivity() {
+    private val pageSharing = PageSharing(this)
     private val channelName = "zenith/refresh_rate"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -16,6 +17,7 @@ class MainActivity : FlutterActivity() {
 
         // Register the Granite plugin (GeckoView-backed PlatformView).
         flutterEngine.plugins.add(GranitePlugin())
+        pageSharing.register(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zenith/browser/data")
             .setMethodCallHandler { call, result ->
                 val flags = when (call.method) {
@@ -38,6 +40,11 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onDestroy() {
+        pageSharing.close()
+        super.onDestroy()
     }
 
     private fun requestHighRefreshRate() {

@@ -1,0 +1,39 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 212,
+    "size": 122,
+    "color": "#ffffff",
+    "weight": "light",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 334,
+    "size": 21,
+    "color": "#ffffff",
+    "weight": "normal",
+    "w": 228
+  },
+  {
+    "kind": "battery",
+    "x": 225,
+    "y": 108,
+    "size": 21,
+    "color": "#ccd0dd",
+    "weight": "normal",
+    "w": 380
+  }
+]

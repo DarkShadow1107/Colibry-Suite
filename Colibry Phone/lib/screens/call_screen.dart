@@ -49,12 +49,17 @@ class _CallScreenState extends State<CallScreen>
   CallState _callState = CallState.dialing;
   Timer? _callTimer;
   StreamSubscription? _callStateSubscription;
+  StreamSubscription<bool>? _speakerSubscription;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final nativeState = callService.currentState;
+    _isSpeaker = callService.speakerActive;
+    _speakerSubscription = callService.onSpeakerChanged.listen((speaker) {
+      if (mounted && _isSpeaker != speaker) setState(() => _isSpeaker = speaker);
+    });
     _callState = switch (nativeState) {
       NativeCallState.active || NativeCallState.holding => CallState.connected,
       NativeCallState.ringing => CallState.ringing,
@@ -140,37 +145,58 @@ class _CallScreenState extends State<CallScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _callStateSubscription?.cancel();
+    _speakerSubscription?.cancel();
     _callTimer?.cancel();
     _pulseController.dispose();
     _bgController.dispose();
     super.dispose();
   }
 
-  Future<void> _answerCall() async {
-    if (_requestingCallAction) return;
+  Future<bool> _answerCall() async {
+    if (_requestingCallAction) return false;
     _requestingCallAction = true;
-    final answered = await callService.answerCall();
-    _requestingCallAction = false;
-    if (!mounted) return;
+    bool answered = false;
+    try {
+      answered = await callService.answerCall();
+    } finally {
+      _requestingCallAction = false;
+    }
+    if (!mounted) return answered;
     if (!answered) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('The call could not be answered')),
       );
     }
+    return answered;
   }
 
-  Future<void> _rejectCall() async {
-    if (_requestingCallAction) return;
+  Future<bool> _rejectCall() async {
+    if (_requestingCallAction) return false;
     _requestingCallAction = true;
-    await callService.rejectCall();
-    _requestingCallAction = false;
+    bool rejected = false;
+    try {
+      rejected = await callService.rejectCall();
+    } finally {
+      _requestingCallAction = false;
+    }
+    if (!mounted) return rejected;
+    if (!rejected) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('The call could not be declined')),
+      );
+    }
+    return rejected;
   }
 
   Future<void> _endCall() async {
     if (_isEnding || _requestingCallAction) return;
     _requestingCallAction = true;
-    final ended = await callService.endCall();
-    _requestingCallAction = false;
+    bool ended = false;
+    try {
+      ended = await callService.endCall();
+    } finally {
+      _requestingCallAction = false;
+    }
     if (!ended && mounted) {
       ScaffoldMessenger.of(
         context,
@@ -475,32 +501,61 @@ class _CallScreenState extends State<CallScreen>
 
       case CallBgStyle.custom:
         final path = themeService.customCallBgPath;
-        if (path != null && File(path).existsSync()) {
+        if (path != null && path.isNotEmpty && File(path).existsSync()) {
           return Image.file(
             File(path),
+            key: ValueKey(path),
             fit: BoxFit.cover,
             width: double.infinity,
             height: double.infinity,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    accent.withAlpha(140),
+                    colors.scaffold,
+                    colors.scaffold,
+                  ],
+                ),
+              ),
+            ),
           );
         }
-        return Container(color: colors.scaffold);
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [accent.withAlpha(140), colors.scaffold, colors.scaffold],
+            ),
+          ),
+        );
     }
   }
 
   Widget _buildFrostedOverlay(AppSemanticColors colors) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tint = colors.scaffold;
     return ClipRect(
       child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 30, sigmaY: 30),
-        child: Container(
+        // Keep the frosted-glass softness without hiding the selected call
+        // background behind an opaque 70% scrim.
+        filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        child: DecoratedBox(
           decoration: BoxDecoration(
-            color: isDark ? const Color(0xB3151518) : const Color(0xB3F5F5F7),
-            border: Border(
-              top: BorderSide(
-                color:
-                    isDark ? const Color(0x25FFFFFF) : const Color(0x35FFFFFF),
-                width: 0.5,
-              ),
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                tint.withAlpha(isDark ? 120 : 90),
+                tint.withAlpha(isDark ? 24 : 18),
+                tint.withAlpha(isDark ? 40 : 30),
+                tint.withAlpha(isDark ? 130 : 100),
+              ],
+              stops: const [0.0, 0.28, 0.68, 1.0],
             ),
           ),
         ),
@@ -509,7 +564,8 @@ class _CallScreenState extends State<CallScreen>
   }
 
   Widget _buildAvatar(Color baseColor, AppSemanticColors colors) {
-    final hasPhoto = widget.contactPhoto != null;
+    final hasPhoto =
+        widget.contactPhoto != null && widget.contactPhoto!.isNotEmpty;
     return AnimatedBuilder(
       animation: _pulseController,
       builder:
@@ -534,6 +590,7 @@ class _CallScreenState extends State<CallScreen>
                         ? DecorationImage(
                           image: MemoryImage(widget.contactPhoto!),
                           fit: BoxFit.cover,
+                          onError: (_, __) {},
                         )
                         : null,
               ),
@@ -587,82 +644,35 @@ class _CallScreenState extends State<CallScreen>
 
   Widget _buildActionButtons(AppSemanticColors colors) {
     if (widget.isIncoming && _callState == CallState.ringing) {
-      return Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          GestureDetector(
-            onTap: _rejectCall,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 70,
-                  height: 70,
-                  decoration: BoxDecoration(
-                    color: colors.destructive,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: colors.destructive.withAlpha(80),
-                        blurRadius: 20,
-                        spreadRadius: 5,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.call_end,
-                    color: colors.textPrimary,
-                    size: 32,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Decline',
-                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
-                ),
-              ],
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6),
+        child: Row(
+          children: [
+            Expanded(
+              child: _SlideCallAction(
+                key: const ValueKey('answer-slider'),
+                label: 'Answer',
+                icon: Icons.call_rounded,
+                color: colors.success,
+                iconColor: colors.textPrimary,
+                direction: 1,
+                onConfirm: _answerCall,
+              ),
             ),
-          ),
-          GestureDetector(
-            onTap: _answerCall,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _pulseController,
-                  builder:
-                      (_, __) => Container(
-                        width: 70,
-                        height: 70,
-                        decoration: BoxDecoration(
-                          color: colors.success,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: colors.success.withAlpha(
-                                (60 + _pulseController.value * 40).toInt(),
-                              ),
-                              blurRadius: 20 + _pulseController.value * 15,
-                              spreadRadius: 5 + _pulseController.value * 5,
-                            ),
-                          ],
-                        ),
-                        child: Icon(
-                          Icons.call,
-                          color: colors.textPrimary,
-                          size: 32,
-                        ),
-                      ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Answer',
-                  style: TextStyle(color: colors.textSecondary, fontSize: 12),
-                ),
-              ],
+            const SizedBox(width: 14),
+            Expanded(
+              child: _SlideCallAction(
+                key: const ValueKey('decline-slider'),
+                label: 'Decline',
+                icon: Icons.call_end_rounded,
+                color: colors.destructive,
+                iconColor: colors.textPrimary,
+                direction: -1,
+                onConfirm: _rejectCall,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       );
     }
     return GestureDetector(
@@ -744,7 +754,11 @@ class _CallScreenState extends State<CallScreen>
     final next = !_isSpeaker;
     final ok = await callService.setSpeaker(next);
     if (!mounted) return;
-    if (ok) setState(() => _isSpeaker = next);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Audio route unavailable')),
+      );
+    }
   }
 
   Future<void> _toggleHold() async {
@@ -849,6 +863,260 @@ class _CallScreenState extends State<CallScreen>
           ),
         ],
       ),
+    );
+  }
+}
+
+class _SlideCallAction extends StatefulWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final Color iconColor;
+  final int direction;
+  final Future<bool> Function() onConfirm;
+
+  const _SlideCallAction({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.iconColor,
+    required this.direction,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_SlideCallAction> createState() => _SlideCallActionState();
+}
+
+class _SlideCallActionState extends State<_SlideCallAction>
+    with SingleTickerProviderStateMixin {
+  static const double _knobSize = 56;
+  static const double _trackHeight = 70;
+  static const double _padding = 7;
+  static const double _confirmThreshold = 0.78;
+
+  late final AnimationController _snapController;
+  double _progress = 0;
+  double _travel = 1;
+  bool _busy = false;
+  bool _dragging = false;
+  Timer? _resetGuard;
+
+  @override
+  void initState() {
+    super.initState();
+    _snapController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(() {
+      if (!mounted) return;
+      setState(
+        () => _progress = _snapController.value.clamp(0.0, 1.0),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _resetGuard?.cancel();
+    _snapController.dispose();
+    super.dispose();
+  }
+
+  void _animateTo(double target) {
+    if (!mounted) return;
+    _snapController.stop();
+    _snapController.value = _progress.clamp(0.0, 1.0);
+    _snapController.animateTo(
+      target.clamp(0.0, 1.0),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _complete() async {
+    if (_busy || !mounted) return;
+    _resetGuard?.cancel();
+    _snapController.stop();
+    setState(() {
+      _busy = true;
+      _dragging = false;
+      _progress = 1;
+    });
+    HapticFeedback.mediumImpact();
+    bool ok = false;
+    try {
+      ok = await widget.onConfirm();
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    if (ok) {
+      // Hold the completed position while Telecom delivers the new state.
+      // If nothing changes (for example an OEM rejected the action), allow
+      // the user to try again instead of leaving the control stuck.
+      _resetGuard = Timer(const Duration(seconds: 3), () {
+        if (!mounted || !_busy) return;
+        _snapController.value = 0;
+        setState(() {
+          _busy = false;
+          _progress = 0;
+        });
+      });
+    } else {
+      setState(() => _busy = false);
+      _animateTo(0);
+    }
+  }
+
+  void _onDragStart(DragStartDetails details) {
+    if (_busy) return;
+    _resetGuard?.cancel();
+    _snapController.stop();
+    setState(() => _dragging = true);
+  }
+
+  void _onDragUpdate(DragUpdateDetails details) {
+    if (_busy || !_dragging) return;
+    final delta = details.primaryDelta ?? details.delta.dx;
+    if (_travel <= 0 || delta == 0) return;
+    final next = (_progress + delta * widget.direction / _travel).clamp(
+      0.0,
+      1.0,
+    );
+    if (next == _progress) return;
+    final oldStep = (_progress * 5).floor();
+    final newStep = (next * 5).floor();
+    if (newStep != oldStep) HapticFeedback.selectionClick();
+    setState(() => _progress = next);
+  }
+
+  void _onDragEnd(DragEndDetails details) {
+    if (_busy) return;
+    setState(() => _dragging = false);
+    if (_progress >= _confirmThreshold) {
+      _complete();
+    } else {
+      _animateTo(0);
+    }
+  }
+
+  void _onDragCancel() {
+    if (_busy) return;
+    setState(() => _dragging = false);
+    _animateTo(0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textColor = Theme.of(context).colorScheme.onSurface;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        _travel = math.max(0.0, width - _knobSize - _padding * 2);
+        final knobLeft =
+            _padding +
+            (widget.direction > 0 ? _progress : 1 - _progress) * _travel;
+        final textOpacity = (1 - _progress * 0.85).clamp(0.15, 1.0);
+        return Semantics(
+          button: true,
+          label: 'Slide to ${widget.label.toLowerCase()}',
+          onTap: _busy ? null : _complete,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragStart: _onDragStart,
+            onHorizontalDragUpdate: _onDragUpdate,
+            onHorizontalDragEnd: _onDragEnd,
+            onHorizontalDragCancel: _onDragCancel,
+            child: SizedBox(
+              height: _trackHeight,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: widget.color.withAlpha(isDark ? 55 : 38),
+                        borderRadius: BorderRadius.circular(_trackHeight / 2),
+                        border: Border.all(
+                          color: widget.color.withAlpha(isDark ? 150 : 120),
+                          width: 1.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: widget.direction < 0 ? _knobSize + 2 : 12,
+                      right: widget.direction > 0 ? _knobSize + 2 : 12,
+                    ),
+                    child: Opacity(
+                      opacity: textOpacity,
+                      child: Row(
+                        mainAxisAlignment:
+                            widget.direction > 0
+                                ? MainAxisAlignment.end
+                                : MainAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.max,
+                        children: [
+                          if (widget.direction < 0)
+                            Icon(
+                              Icons.chevron_left_rounded,
+                              color: widget.color,
+                              size: 20,
+                            ),
+                          Flexible(
+                            child: Text(
+                              widget.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.fade,
+                              softWrap: false,
+                              style: TextStyle(
+                                color: textColor,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          if (widget.direction > 0)
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: widget.color,
+                              size: 20,
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: knobLeft,
+                    top: (_trackHeight - _knobSize) / 2,
+                    child: Container(
+                      width: _knobSize,
+                      height: _knobSize,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: widget.color,
+                        boxShadow: [
+                          BoxShadow(
+                            color: widget.color.withAlpha(90),
+                            blurRadius: 14,
+                            spreadRadius: 1,
+                          ),
+                        ],
+                      ),
+                      child: Icon(widget.icon, color: widget.iconColor, size: 27),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

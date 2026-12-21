@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
@@ -8,7 +9,6 @@ import 'screens/home_screen.dart';
 import 'services/call_service.dart';
 import 'services/data_cache.dart';
 import 'services/navigation_service.dart';
-import 'services/phone_utils.dart';
 import 'services/settings_service.dart';
 import 'services/theme_service.dart';
 import 'services/permission_helper.dart';
@@ -363,12 +363,13 @@ final GlobalKey<NavigatorState> callNavigatorKey = GlobalKey<NavigatorState>();
 void callEntrypoint() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Guard against initialization failures
-  try {
-    await themeService.initialize();
-  } catch (e) {
-    debugPrint('callEntrypoint: themeService.initialize failed: $e');
-  }
+  // The call wrapper listens for theme changes. Never hold the first call
+  // frame behind a cold read of shared preferences.
+  unawaited(
+    themeService.initialize().catchError((Object e) {
+      debugPrint('callEntrypoint: themeService.initialize failed: $e');
+    }),
+  );
   try {
     callService.initialize();
   } catch (e) {
@@ -386,20 +387,14 @@ void callEntrypoint() async {
   }
 
   final number = intentData?['number'] as String? ?? 'Unknown';
-  var rawName = intentData?['name'] as String? ?? '';
-  final cleanNumber = PhoneUtils.cleanPhoneNumber(number);
-  if (rawName.isEmpty || rawName == number) {
-    try {
-      await dataCache.loadContacts();
-      final contactName = dataCache.findContactName(cleanNumber);
-      if (contactName != null && contactName.isNotEmpty) {
-        rawName = contactName;
-      }
-    } catch (_) {}
-  }
+  final rawName = intentData?['name'] as String? ?? '';
   final name = rawName.isNotEmpty ? rawName : number;
   final incoming = intentData?['incoming'] as bool? ?? true;
   final callId = intentData?['callId'] as String?;
+  final photo =
+      intentData?['photo'] is Uint8List
+          ? intentData!['photo'] as Uint8List
+          : null;
 
   debugPrint(
     'callEntrypoint: Running with number=$number, name=$name, incoming=$incoming',
@@ -413,6 +408,7 @@ void callEntrypoint() async {
         name: name,
         isIncoming: incoming,
         callId: callId,
+        photo: photo,
       ),
     ),
     (error, stack) {
@@ -428,12 +424,14 @@ class _CallFallbackWrapper extends StatefulWidget {
   final String name;
   final bool isIncoming;
   final String? callId;
+  final Uint8List? photo;
 
   const _CallFallbackWrapper({
     required this.number,
     required this.name,
     required this.isIncoming,
     this.callId,
+    this.photo,
   });
 
   @override
@@ -445,7 +443,7 @@ class _CallFallbackWrapperState extends State<_CallFallbackWrapper> {
   late String _name;
   late bool _isIncoming;
   String? _callId;
-  int _intentRevision = 0;
+  Uint8List? _photo;
 
   @override
   void initState() {
@@ -454,49 +452,57 @@ class _CallFallbackWrapperState extends State<_CallFallbackWrapper> {
     _name = widget.name;
     _isIncoming = widget.isIncoming;
     _callId = widget.callId;
+    _photo = widget.photo;
 
     const intentChannel = MethodChannel(
       'com.colibry.phone/call_intent',
     );
     intentChannel.setMethodCallHandler(_onIntentMessage);
+    // Ask once more after the first frame so a caller/photo lookup that
+    // finished while the Flutter engine was starting is not missed.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      try {
+        final latest = await intentChannel.invokeMethod<Map<dynamic, dynamic>>(
+          'getCallIntent',
+        );
+        if (mounted) await _applyIntentArgs(latest);
+      } catch (_) {}
+    });
   }
 
   Future<dynamic> _onIntentMessage(MethodCall call) async {
     if (call.method != 'setCallIntent') return null;
-    final args = call.arguments as Map<dynamic, dynamic>?;
-    if (args == null) return null;
-
     if (!mounted) return null;
+    final args = call.arguments as Map<dynamic, dynamic>?;
+    await _applyIntentArgs(args);
+    return null;
+  }
 
-    final revision = ++_intentRevision;
+  Future<void> _applyIntentArgs(Map<dynamic, dynamic>? args) async {
+    if (args == null || !mounted) return;
     final newNumber = args['number'] as String? ?? _number;
-    final cleanNum = PhoneUtils.cleanPhoneNumber(newNumber);
-    var newName = args['name'] as String? ?? '';
+    final newName = args['name'] as String? ?? '';
     final callId = args['callId'] as String? ?? _callId;
     final incoming = args['incoming'] as bool? ?? _isIncoming;
+    final rawPhoto = args['photo'];
+    final newPhoto = rawPhoto is Uint8List ? rawPhoto : null;
+    final resolvedName = newName.isEmpty ? newNumber : newName;
+    if (newNumber == _number &&
+        resolvedName == _name &&
+        callId == _callId &&
+        incoming == _isIncoming &&
+        listEquals(newPhoto, _photo)) {
+      return;
+    }
+    if (!mounted) return;
     setState(() {
       _number = newNumber;
-      _name = newName.isEmpty ? newNumber : newName;
+      _name = resolvedName;
       _callId = callId;
       _isIncoming = incoming;
+      _photo = newPhoto;
     });
-    if (newName.isEmpty || newName == newNumber) {
-      try {
-        await dataCache.loadContacts();
-        final contactName = dataCache.findContactName(cleanNum);
-        if (contactName != null && contactName.isNotEmpty) {
-          newName = contactName;
-        }
-      } catch (_) {}
-    }
-
-    if (mounted &&
-        revision == _intentRevision &&
-        newName.isNotEmpty &&
-        newName != _name) {
-      setState(() => _name = newName);
-    }
-    return null;
   }
 
   @override
@@ -536,6 +542,7 @@ class _CallFallbackWrapperState extends State<_CallFallbackWrapper> {
                 number: _number,
                 name: _name,
                 isIncoming: _isIncoming,
+                contactPhoto: _photo,
                 onDismiss: _finish,
               ),
             ),

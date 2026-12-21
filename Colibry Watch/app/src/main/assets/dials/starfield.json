@@ -1,0 +1,40 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "stars",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "rotate",
+    "speed": 6
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 212,
+    "size": 78,
+    "color": "#ffffff",
+    "weight": "light",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 267,
+    "size": 21,
+    "color": "#ffffff",
+    "weight": "normal",
+    "w": 228
+  }
+]

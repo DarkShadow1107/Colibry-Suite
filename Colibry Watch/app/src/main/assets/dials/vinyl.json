@@ -1,0 +1,40 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "grooves",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "rotate",
+    "speed": 6
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 219,
+    "size": 58,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 264,
+    "size": 15,
+    "color": "#ccd0dd",
+    "weight": "normal",
+    "w": 380
+  }
+]

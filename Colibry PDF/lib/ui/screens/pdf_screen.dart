@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -68,6 +67,8 @@ class _PdfScreenState extends State<PdfScreen> {
   String? _retrySource;
   bool _retryIsUri = false;
   bool _searchVisible = false;
+  bool _searching = false;
+  bool _noResults = false;
   int _searchMatchCount = 0;
   int _searchMatchIndex = 0;
   List<PdfOutlineItem> _outlines = const [];
@@ -143,14 +144,20 @@ class _PdfScreenState extends State<PdfScreen> {
       setState(() => _outlines = items);
     });
     _searchCompleteSub = _controller.onSearchComplete.listen((event) {
-      if (!mounted) return;
+      if (!mounted ||
+          !_searchVisible ||
+          event.query != _searchController.text.trim()) {
+        return;
+      }
       setState(() {
+        _searching = false;
+        _noResults = event.matchCount == 0;
         _searchMatchCount = event.matchCount;
-        _searchMatchIndex = event.matchCount > 0 ? 0 : 0;
+        _searchMatchIndex = 0;
       });
     });
     _matchSub = _controller.onMatchChanged.listen((event) {
-      if (!mounted) return;
+      if (!mounted || !_searchVisible || _searching) return;
       setState(() {
         _searchMatchIndex = event.matchIndex;
         _searchMatchCount = event.matchCount;
@@ -451,6 +458,8 @@ class _PdfScreenState extends State<PdfScreen> {
       _currentPage = 0;
       _outlines = const [];
       _searchVisible = false;
+      _searchDebounce?.cancel();
+      _searching = _noResults = false;
       _searchController.clear();
       _searchMatchCount = 0;
       _loading = false;
@@ -921,6 +930,7 @@ class _PdfScreenState extends State<PdfScreen> {
         await _splitPdf();
         return;
       case 'flatten':
+        if (!mounted) return;
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialogContext) => AlertDialog(
@@ -1162,15 +1172,62 @@ class _PdfScreenState extends State<PdfScreen> {
     );
   }
 
-  void _onSearchChanged(String value) {
+  void _onSearchChanged(String value, {bool submit = false}) {
     _searchDebounce?.cancel();
-    _searchDebounce = Timer(const Duration(milliseconds: 250), () {
-      if (value.trim().isEmpty) {
-        _controller.clearSearch();
-      } else if (value.trim().length >= 2) {
-        _controller.search(value.trim());
-      }
+    final query = value.trim();
+    if (_searching || _searchMatchCount > 0 || _noResults) {
+      _controller.clearSearch();
+    }
+    setState(() {
+      _searchMatchCount = 0;
+      _noResults = false;
+      _searching = query.isNotEmpty && (submit || query.length >= 2);
     });
+    if (!_searching) return;
+    _searchDebounce = Timer(
+      submit ? Duration.zero : const Duration(milliseconds: 250),
+      () async {
+        await _controller.search(query);
+        if (mounted && _searchController.text.trim() == query && _searching) {
+          setState(() => _searching = false);
+        }
+      },
+    );
+  }
+
+  Future<void> _showMatches() async {
+    final pages = _controller.searchPages;
+    final query = _searchController.text.trim();
+    final total = _searchMatchCount;
+    FocusScope.of(context).unfocus();
+    final index = await showModalBottomSheet<int>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => ListView.builder(
+        itemCount: pages.length,
+        itemBuilder: (context, i) {
+          final hit = pages[i];
+          final end = i + 1 < pages.length ? pages[i + 1].index : total;
+          final count = end - hit.index;
+          return ListTile(
+            selected: _searchMatchIndex >= hit.index && _searchMatchIndex < end,
+            title: Text(
+              'Page ${hit.page + 1} · $count ${count == 1 ? 'match' : 'matches'}',
+            ),
+            subtitle: Text(
+              hit.snippet,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => Navigator.pop(context, hit.index),
+          );
+        },
+      ),
+    );
+    if (mounted && index != null && identical(pages, _controller.searchPages)) {
+      await _controller.selectMatch(query, index);
+    }
   }
 
   Future<void> _showJumpDialog() async {
@@ -1360,8 +1417,8 @@ class _PdfScreenState extends State<PdfScreen> {
                 onSearch: hasDocument
                     ? () {
                         if (_searchVisible) {
-                          _searchDebounce?.cancel();
-                          _controller.clearSearch();
+                          _searchController.clear();
+                          _onSearchChanged('');
                         }
                         setState(() => _searchVisible = !_searchVisible);
                       }
@@ -1508,14 +1565,24 @@ class _PdfScreenState extends State<PdfScreen> {
                 isDense: true,
               ),
               onChanged: _onSearchChanged,
-              onSubmitted: (value) => _controller.search(value.trim()),
+              textInputAction: TextInputAction.search,
+              onSubmitted: (value) => _onSearchChanged(value, submit: true),
             ),
           ),
+          if (_searching)
+            const SizedBox.square(
+              dimension: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          if (_noResults) const Text('No matches'),
           if (_searchMatchCount > 0)
-            Text(
-              '${_searchMatchIndex + 1}/$_searchMatchCount',
-              style: GlassTextStyles.labelSmall().copyWith(
-                color: GlassColors.textMuted,
+            TextButton(
+              onPressed: _showMatches,
+              child: Text(
+                '${_searchMatchIndex + 1}/$_searchMatchCount',
+                style: GlassTextStyles.labelSmall().copyWith(
+                  color: GlassColors.textMuted,
+                ),
               ),
             ),
           if (_searchMatchCount > 0)
@@ -1534,9 +1601,8 @@ class _PdfScreenState extends State<PdfScreen> {
             visualDensity: VisualDensity.compact,
             icon: const Icon(LucideIcons.x, size: 16),
             onPressed: () {
-              _searchDebounce?.cancel();
               _searchController.clear();
-              _controller.clearSearch();
+              _onSearchChanged('');
               setState(() => _searchVisible = false);
             },
           ),

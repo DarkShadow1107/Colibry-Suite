@@ -9,6 +9,8 @@ class GraniteController {
   MethodChannel? _channel;
   bool _ready = false;
   bool _disposed = false;
+  bool? _active;
+  void Function(String? failedUrl)? onInterrupted;
   String? _pendingUrl;
   Future<bool> Function(String url)? navigationPolicy;
   Future<bool> Function(Map<String, dynamic> request)? sitePermission;
@@ -72,11 +74,13 @@ class GraniteController {
     _channel?.setMethodCallHandler(null);
     _channel = null;
     _ready = false;
+    _active = null;
   }
 
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    onInterrupted = null;
     detach();
     _onTitleChanged.close();
     _onLoadStart.close();
@@ -92,6 +96,10 @@ class GraniteController {
     try {
       return await _channel!.invokeMethod(method, args);
     } catch (e) {
+      if (!_disposed &&
+          (method == 'loadUrl' || method == 'attach' || method == 'reload')) {
+        onInterrupted?.call(_currentUrl);
+      }
       if (kDebugMode) debugPrint('Granite[$method] error: $e');
       return null;
     }
@@ -131,7 +139,11 @@ class GraniteController {
     return v?.toString();
   }
 
-  Future<void> setActive(bool active) => _call('setActive', {'active': active});
+  Future<void> setActive(bool active) async {
+    if (!_ready || _active == active) return;
+    _active = active;
+    await _call('setActive', {'active': active});
+  }
 
   Future<void> findAll(String query) => _call('findAll', {'query': query});
 
@@ -139,6 +151,18 @@ class GraniteController {
       _call('findNext', {'forward': forward});
 
   Future<void> clearFind() => _call('clearFind');
+
+  Future<({String url, String key, String text})?> readPage() async {
+    final value = await _call('readPage');
+    if (value is! Map || _disposed || !_ready) return null;
+    final url = value['url'];
+    final key = value['key'];
+    final text = value['text'];
+    if (url is! String || key is! String || text is! String || text.isEmpty || text.length > 80000) {
+      return null;
+    }
+    return (url: url, key: key, text: text);
+  }
 
   Future<void> cancelDownload(String id) => _call('cancelDownload', {'id': id});
 
@@ -194,9 +218,16 @@ class GraniteController {
       case 'onLoadStart':
         final u = call.arguments as String?;
         if (u != null) {
+          _currentTitle = '';
           _currentUrl = u;
           _onLoadStart.add(u);
         }
+        break;
+      case 'onLoadError':
+        onInterrupted?.call(call.arguments as String? ?? _currentUrl);
+        break;
+      case 'onLoadCancelled':
+        onInterrupted?.call(null);
         break;
       case 'onLoadStop':
         final u = call.arguments as String?;
@@ -328,6 +359,7 @@ class _GraniteViewState extends State<GraniteView> {
   }
 
   void _onPlatformViewCreated(int id) {
+    if (!mounted) return;
     final channel = MethodChannel('zenith/granite/gecko/$id');
     _controller.setChannel(channel, initialUrl: widget.initialUrl);
     if (!_attached) {

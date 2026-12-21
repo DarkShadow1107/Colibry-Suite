@@ -356,7 +356,7 @@ class _HomeScreenState extends State<HomeScreen> {
         borderRadius: BorderRadius.circular(7),
       ),
       child: Text(
-        'v0.95 Beta',
+        'v0.96 Beta',
         style: TextStyle(
           color: theme.accentColor,
           fontSize: 10,
@@ -1210,7 +1210,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: const Text(
-                        'v0.95 Beta',
+                        'v0.96 Beta',
                         style: TextStyle(
                           color: Color(0xFF7C4DFF),
                           fontSize: 11,

@@ -80,6 +80,9 @@ foreach ($App in $Apps) {
   $Properties = @($App.PSObject.Properties.Name)
   $AppLabel = if ($Properties -contains 'Name') { [string]$App.Name } else { 'unnamed' }
   $DirectoryLabel = if ($Properties -contains 'Dir') { [string]$App.Dir } else { 'missing directory' }
+  if ($Properties -contains 'Target' -and $App.Target -cnotin 'phone','wear') {
+    Add-ValidationError "Invalid target for $AppLabel. Expected phone or wear."
+  }
   foreach ($RequiredProperty in @('Num', 'Dir', 'Name')) {
     if ($Properties -notcontains $RequiredProperty) {
       Add-ValidationError "App entry is missing '$RequiredProperty'."
@@ -152,6 +155,9 @@ foreach ($App in $Apps) {
   } else { $SeenPackages[$App.Package] = $true }
   try { $null = Get-ColibryRelease $AppPath } catch { Add-ValidationError $_.Exception.Message }
   if ($App.Type -eq 'native') {
+    if ($App.SupportedAbis -and ($App.SupportedAbis -join ',') -cne 'arm64-v8a') {
+      Add-ValidationError "Unsupported ABI override for $DirectoryLabel."
+    }
     $ProjectPath = Get-ZenithNativeProjectPath -Path $AppPath
     if (-not $ProjectPath) {
       Add-ValidationError "Native Gradle project missing for $DirectoryLabel."
@@ -193,9 +199,13 @@ foreach ($Excluded in $ExcludedDirectories) {
 }
 foreach ($Directory in Get-ChildItem -LiteralPath (Split-Path -Parent $RegistryPath) -Directory -Filter 'Colibry *') {
   if (-not $SeenDirectories.ContainsKey($Directory.Name.ToLowerInvariant()) -and $ExcludedDirectories -notcontains $Directory.Name) {
-    # A proposal containing only PLAN.md is not an app project yet.
+    # A proposal can include launcher artwork. Any project files or subfolders
+    # still require registration before release.
     $Contents = @(Get-ChildItem -LiteralPath $Directory.FullName -Force)
-    if ($Contents.Count -eq 1 -and $Contents[0].Name -eq 'PLAN.md' -and -not $Contents[0].PSIsContainer) { continue }
+    $ProjectFiles = @($Contents | Where-Object {
+      $_.PSIsContainer -or $_.Name -notin @('PLAN.md', 'icon.svg', 'icon.png')
+    })
+    if ($Contents.Name -contains 'PLAN.md' -and $ProjectFiles.Count -eq 0) { continue }
     Add-ValidationError "App directory missing from registry: $($Directory.Name)."
   }
 }

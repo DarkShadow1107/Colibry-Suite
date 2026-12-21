@@ -163,6 +163,9 @@ class PdfPlatformView(
     private val searchMatches: MutableList<SearchMatch> = mutableListOf()
     private var currentMatchIndex = -1
     private val searchRequestGeneration = AtomicInteger(0)
+    private val pageText = object : android.util.LruCache<Int, String>(2 * 1024 * 1024) {
+        override fun sizeOf(key: Int, value: String) = 64 + value.length * 2
+    }
     private data class Edit(val undo: () -> Unit, val redo: () -> Unit)
     private val undoEdits = java.util.ArrayDeque<Edit>()
     private val redoEdits = java.util.ArrayDeque<Edit>()
@@ -526,9 +529,24 @@ class PdfPlatformView(
                 val requestGeneration = searchRequestGeneration.incrementAndGet()
                 runOnSearchThread(result, "SEARCH_FAILED", "Could not search PDF") {
                     if (query.isEmpty()) {
-                        synchronized(documentLock) { clearSearch() }
+                        synchronized(documentLock) {
+                            if (requestGeneration == searchRequestGeneration.get()) clearSearch(false)
+                        }
                     } else {
                         performSearch(query, requestGeneration)
+                    }
+                    null
+                }
+            }
+            "selectMatch" -> {
+                val index = call.argument<Int>("index") ?: -1
+                val query = call.argument<String>("query")
+                runOnPdfThread(result, "NO_MATCHES", "Search results changed") {
+                    if (index in searchMatches.indices && query == searchQuery) {
+                        currentMatchIndex = index
+                        currentPage = searchMatches[index].pageIndex
+                        renderCurrentPage()
+                        sendMatchChanged()
                     }
                     null
                 }
@@ -559,8 +577,9 @@ class PdfPlatformView(
                 }
             }
             "clearSearch" -> {
+                val revision = searchRequestGeneration.incrementAndGet()
                 runOnPdfThread(result, "SEARCH_FAILED", "Could not clear search") {
-                    clearSearch()
+                    if (revision == searchRequestGeneration.get()) clearSearch(false)
                     null
                 }
             }
@@ -1072,6 +1091,7 @@ class PdfPlatformView(
         synchronized(documentLock) {
             undoEdits.clear(); redoEdits.clear()
             highlightGeometry.clear()
+            pageText.evictAll()
             documentGeneration++
             renderRequestGeneration++
             clearSearch()
@@ -1092,6 +1112,7 @@ class PdfPlatformView(
 
     private fun notifyDocumentChanged() {
         val doc = document ?: return
+        pageText.evictAll()
         documentGeneration++
         clearSearch()
         invokeChannel(
@@ -1383,6 +1404,7 @@ class PdfPlatformView(
             pageCount to documentGeneration
         }
         val matches = mutableListOf<SearchMatch>()
+        val pages = mutableListOf<Map<String, Any>>()
 
         for (pageIdx in 0 until snapshot.first) {
             if (requestGeneration != searchRequestGeneration.get()) return
@@ -1393,17 +1415,24 @@ class PdfPlatformView(
                     return@synchronized null
                 }
                 val doc = document ?: return@synchronized null
+                pageText.get(pageIdx)?.let { return@synchronized it }
                 val stripper = PDFTextStripper()
                 stripper.setSortByPosition(true)
                 stripper.setStartPage(pageIdx + 1)
                 stripper.setEndPage(pageIdx + 1)
-                stripper.getText(doc)
+                stripper.getText(doc).also { if (it.length <= 500_000) pageText.put(pageIdx, it) }
             } ?: return
 
+            val first = matches.size
             var searchIndex = 0
             while (true) {
+                if (requestGeneration != searchRequestGeneration.get()) return
                 searchIndex = text.indexOf(query, searchIndex, ignoreCase = true)
                 if (searchIndex < 0) break
+                if (matches.size == first) {
+                    val snippet = text.substring(maxOf(0, searchIndex - 35), minOf(text.length, searchIndex + 95))
+                    pages.add(mapOf("page" to pageIdx, "index" to first, "snippet" to snippet.replace('\n', ' ').trim()))
+                }
                 matches.add(SearchMatch(pageIdx))
                 searchIndex += query.length
             }
@@ -1418,7 +1447,7 @@ class PdfPlatformView(
             searchMatches.addAll(matches)
             invokeChannel(
                 "onSearchComplete",
-                mapOf("query" to query, "matchCount" to searchMatches.size),
+                mapOf("query" to query, "matchCount" to searchMatches.size, "pages" to pages),
             )
 
             if (searchMatches.isNotEmpty()) {
@@ -1441,8 +1470,8 @@ class PdfPlatformView(
         )
     }
 
-    private fun clearSearch() {
-        searchRequestGeneration.incrementAndGet()
+    private fun clearSearch(cancel: Boolean = true) {
+        if (cancel) searchRequestGeneration.incrementAndGet()
         if (searchMatches.isEmpty() && searchQuery == null) return
         searchQuery = null
         searchMatches.clear()

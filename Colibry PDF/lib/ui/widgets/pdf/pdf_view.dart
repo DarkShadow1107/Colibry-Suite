@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -478,6 +477,15 @@ class PdfController {
       case 'onSearchComplete':
         final m = call.arguments as Map?;
         if (m != null) {
+          searchPages = [
+            for (final item
+                in (m['pages'] as List? ?? const []).whereType<Map>())
+              (
+                page: item['page'] as int,
+                index: item['index'] as int,
+                snippet: item['snippet'] as String,
+              ),
+          ];
           _onSearchComplete.add((
             matchCount: (m['matchCount'] as int?) ?? 0,
             query: (m['query'] as String?) ?? '',
@@ -495,6 +503,7 @@ class PdfController {
         }
         break;
       case 'onSearchCleared':
+        searchPages = const [];
         _onSearchCleared.add(null);
         break;
       case 'onOutlines':
@@ -524,10 +533,16 @@ class PdfController {
     return null;
   }
 
+  List<({int page, int index, String snippet})> searchPages = const [];
+  Future<void> selectMatch(String query, int index) =>
+      _call('selectMatch', {'query': query, 'index': index});
   Future<void> search(String query) => _call('search', {'query': query});
   Future<void> nextMatch() => _call('nextMatch');
   Future<void> prevMatch() => _call('prevMatch');
-  Future<void> clearSearch() => _call('clearSearch');
+  Future<void> clearSearch() {
+    searchPages = const [];
+    return _call('clearSearch');
+  }
 }
 
 /// Hosts the native PDF page view and binds its per-view method channel.

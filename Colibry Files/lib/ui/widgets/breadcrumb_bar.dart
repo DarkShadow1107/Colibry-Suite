@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import '../theme/colors.dart';
+import '../../services/storage_path.dart';
 import '../theme/text_styles.dart';
 
 class BreadcrumbBar extends StatelessWidget {
@@ -81,14 +82,13 @@ class BreadcrumbBar extends StatelessWidget {
 
   List<_BreadcrumbSegment> _buildSegments() {
     final segments = <_BreadcrumbSegment>[];
-    final parts = path.split('/').where((s) => s.isNotEmpty).toList();
-
-    segments.add(const _BreadcrumbSegment(label: '/', path: '/'));
-
-    String currentPath = '';
-    for (var i = 0; i < parts.length; i++) {
-      currentPath = '$currentPath/${parts[i]}';
-      segments.add(_BreadcrumbSegment(label: parts[i], path: currentPath));
+    final root = storageRoot(path) ?? '/';
+    segments.add(_BreadcrumbSegment(label: storageLabel(root), path: root));
+    var currentPath = root == '/' ? '' : root;
+    for (final part in path.substring(currentPath.length).split('/')) {
+      if (part.isEmpty) continue;
+      currentPath = '$currentPath/$part';
+      segments.add(_BreadcrumbSegment(label: part, path: currentPath));
     }
 
     return segments;

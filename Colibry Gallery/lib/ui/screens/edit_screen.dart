@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:isolate';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -41,9 +42,7 @@ class EditScreen extends StatefulWidget {
   State<EditScreen> createState() => _EditScreenState();
 }
 
-class _EditScreenState extends State<EditScreen> {
-  _EditTab _activeTab = _EditTab.filters;
-
+mixin class _EditSettings {
   // Filters
   String _filter = 'none';
   double _filterStrength = 1.0; // 0..1, blended against the original
@@ -80,7 +79,63 @@ class _EditScreenState extends State<EditScreen> {
 
   // Crop
   String _aspect = 'free';
-  late Rect _cropRect;
+  Rect _cropRect = const Rect.fromLTWH(0, 0, 1, 1);
+
+  void _copyFrom(_EditSettings other) {
+    _filter = other._filter;
+    _filterStrength = other._filterStrength;
+    _brightness = other._brightness;
+    _contrast = other._contrast;
+    _exposure = other._exposure;
+    _highlights = other._highlights;
+    _shadows = other._shadows;
+    _whites = other._whites;
+    _blacks = other._blacks;
+    _saturation = other._saturation;
+    _vibrance = other._vibrance;
+    _hue = other._hue;
+    _temperature = other._temperature;
+    _tint = other._tint;
+    _gamma = other._gamma;
+    _sharpen = other._sharpen;
+    _blur = other._blur;
+    _vignette = other._vignette;
+    _grain = other._grain;
+    _fade = other._fade;
+    _autoEnhanced = other._autoEnhanced;
+    _rotationTurns = other._rotationTurns;
+    _flipH = other._flipH;
+    _flipV = other._flipV;
+    _aspect = other._aspect;
+    _cropRect = other._cropRect;
+  }
+}
+
+// Keep the widget, timers and original photo out of preview isolate messages.
+Future<Uint8List> _renderPhoto(_EditSettings settings, Uint8List bytes) =>
+    Isolate.run(() => settings._render(bytes));
+
+abstract class _EditorBase extends State<EditScreen> with _EditSettings {
+  _EditTab _activeTab = _EditTab.filters;
+  final _undo = <_EditSettings>[];
+  final _redo = <_EditSettings>[];
+  _EditSettings _previous = _EditSettings();
+  bool _editing = false;
+  double _sourceRatio = 1;
+
+  void _restore(List<_EditSettings> from, List<_EditSettings> to) {
+    if (from.isEmpty || _isSaving) return;
+    setState(() {
+      to.add(_EditSettings().._copyFrom(this));
+      _previous = from.removeLast();
+      _copyFrom(_previous);
+      _editing = false;
+    });
+    _scheduleRebuild(record: false);
+  }
+
+  Future<Uint8List> _runPipeline(Uint8List bytes) =>
+      _renderPhoto(_EditSettings().._copyFrom(this), bytes);
 
   // Source + processed
   Uint8List? _originalBytes;
@@ -99,7 +154,9 @@ class _EditScreenState extends State<EditScreen> {
   void initState() {
     super.initState();
     _cropRect = const Rect.fromLTWH(0, 0, 1, 1);
-    _loadOriginal();
+    _loadOriginal().catchError((Object error) {
+      if (mounted) setState(() => _isLoading = false);
+    });
   }
 
   @override
@@ -131,24 +188,42 @@ class _EditScreenState extends State<EditScreen> {
       quality: 86,
     );
     if (!mounted) return;
+    if (preview == null) {
+      setState(() => _isLoading = false);
+      return;
+    }
+    final descriptor = img.JpegDecoder().startDecode(preview);
     setState(() {
       _originalBytes = bytes;
-      _previewBytes = preview ?? bytes;
+      _previewBytes = preview;
+      _processedBytes = preview;
+      if (descriptor != null && descriptor.height > 0 && descriptor.width > 0) {
+        _sourceRatio = descriptor.width / descriptor.height;
+      }
       _isLoading = false;
     });
-    _scheduleRebuild();
   }
 
-  void _scheduleRebuild() {
+  void _scheduleRebuild({bool record = true}) {
     _debounce?.cancel();
+    if (record) {
+      if (!_editing) {
+        _undo.add(_previous);
+        if (_undo.length > 40) _undo.removeAt(0);
+        _redo.clear();
+      }
+      _editing = true;
+      _previous = _EditSettings().._copyFrom(this);
+    }
+    _rebuildRevision++;
     _debounce = Timer(const Duration(milliseconds: 120), () {
-      _rebuildRevision++;
+      _editing = false;
       unawaited(_rebuild());
     });
   }
 
   Future<void> _rebuild() async {
-    if (_originalBytes == null) return;
+    if (_originalBytes == null || _isSaving) return;
     if (_isProcessing) {
       _rebuildQueued = true;
       return;
@@ -165,7 +240,7 @@ class _EditScreenState extends State<EditScreen> {
       debugPrint('Edit rebuild error: $e');
     } finally {
       if (mounted) {
-        final rerun = _rebuildQueued || revision != _rebuildRevision;
+        final rerun = _rebuildQueued && !(_debounce?.isActive ?? false);
         setState(() {
           _isProcessing = false;
           _rebuildQueued = false;
@@ -201,19 +276,23 @@ class _EditScreenState extends State<EditScreen> {
     });
     _scheduleRebuild();
   }
+}
 
-  // === Pipeline ===
-  Future<Uint8List> _runPipeline(Uint8List source) async {
+extension _PhotoPipeline on _EditSettings {
+  Uint8List _render(Uint8List source) {
     final src = img.decodeImage(source);
-    if (src == null) return source;
-    img.Image working = src;
+    if (src == null) throw const FormatException('Unsupported image');
+    img.Image working = img.bakeOrientation(src);
 
     // Crop first (in original orientation)
     if (_cropRect != const Rect.fromLTWH(0, 0, 1, 1) || _aspect != 'free') {
       final aspectRatio = _aspectRatio(_aspect);
       Rect rect = _cropRect;
       if (aspectRatio != null) {
-        rect = _constrainToAspect(rect, aspectRatio);
+        rect = _constrainToAspect(
+          rect,
+          aspectRatio * working.height / working.width,
+        );
       }
       final x = (rect.left * working.width).round().clamp(0, working.width - 1);
       final y = (rect.top * working.height).round().clamp(
@@ -459,7 +538,7 @@ class _EditScreenState extends State<EditScreen> {
 
   img.Image _applyGrain(img.Image src, double amount) {
     final out = img.Image.from(src);
-    final rng = math.Random();
+    final rng = math.Random(42);
     final amp = (amount * 30).round();
     for (final p in out) {
       final n = rng.nextInt(amp * 2 + 1) - amp;
@@ -636,14 +715,19 @@ class _EditScreenState extends State<EditScreen> {
     final top = (cy - h / 2).clamp(0.0, 1.0 - h);
     return Rect.fromLTWH(left, top, w, h);
   }
+}
 
+class _EditScreenState extends _EditorBase {
   void _onAspectChange(String aspect) {
     setState(() {
       _aspect = aspect;
       if (aspect != 'free') {
         final ratio = _aspectRatio(aspect);
         if (ratio != null) {
-          _cropRect = _constrainToAspect(_cropRect, ratio);
+          _cropRect = _constrainToAspect(
+            const Rect.fromLTWH(0, 0, 1, 1),
+            ratio / _sourceRatio,
+          );
         }
       }
     });
@@ -705,11 +789,14 @@ class _EditScreenState extends State<EditScreen> {
 
   Future<void> _save() async {
     if (_isSaving || _originalBytes == null) return;
+    _debounce?.cancel();
+    _editing = false;
     setState(() => _isSaving = true);
     try {
       // Preview output is intentionally bounded for smooth editing. Re-run
       // the exact current settings against the original only when saving.
       final output = await _runPipeline(_originalBytes!);
+      if (!mounted) return;
       final baseName = widget.media.name;
       final dot = baseName.lastIndexOf('.');
       final stem = dot > 0 ? baseName.substring(0, dot) : baseName;
@@ -752,7 +839,10 @@ class _EditScreenState extends State<EditScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      if (mounted) {
+        setState(() => _isSaving = false);
+        if (ModalRoute.isCurrentOf(context) == true) _scheduleRebuild(record: false);
+      }
     }
   }
 
@@ -770,27 +860,49 @@ class _EditScreenState extends State<EditScreen> {
             width: maxWidth,
             child: Scaffold(
               backgroundColor: Colors.transparent,
-              body: SafeArea(
-                child: Column(
-                  children: [
-                    _buildHeader(theme),
-                    _buildTabBar(theme),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        physics: const BouncingScrollPhysics(),
-                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-                        child: Column(
-                          children: [
-                            _buildPreview(theme),
-                            const SizedBox(height: 14),
-                            _buildToolPanel(theme),
-                            const SizedBox(height: 14),
-                            _buildSaveButton(theme),
-                          ],
+              body: AbsorbPointer(
+                absorbing: _isSaving,
+                child: SafeArea(
+                  child: Column(
+                    children: [
+                      _buildHeader(theme),
+                      _buildTabBar(theme),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                          child: Column(
+                            children: [
+                              _buildPreview(theme),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'Undo edit',
+                                    onPressed: _undo.isEmpty
+                                        ? null
+                                        : () => _restore(_undo, _redo),
+                                    icon: const Icon(Icons.undo),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'Redo edit',
+                                    onPressed: _redo.isEmpty
+                                        ? null
+                                        : () => _restore(_redo, _undo),
+                                    icon: const Icon(Icons.redo),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              _buildToolPanel(theme),
+                              const SizedBox(height: 14),
+                              _buildSaveButton(theme),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -973,19 +1085,36 @@ class _EditScreenState extends State<EditScreen> {
                   alignment: Alignment.center,
                   children: [
                     if (_activeTab == _EditTab.crop)
-                      _CropOverlay(
-                        cropRect: _cropRect,
-                        onChanged: (rect) {
-                          setState(() {
-                            _cropRect = _constrainToAspect(
-                              rect,
-                              _aspectRatio(_aspect) ??
-                                  (rect.width / math.max(rect.height, 0.0001)),
-                            );
-                          });
-                          _scheduleRebuild();
-                        },
-                        color: theme.secondary,
+                      Center(
+                        child: AspectRatio(
+                          aspectRatio: _sourceRatio,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.memory(_previewBytes!, fit: BoxFit.contain),
+                              _CropOverlay(
+                                cropRect: _cropRect,
+                                onChanged: (rect) {
+                                  setState(() {
+                                    _cropRect = _constrainToAspect(
+                                      rect,
+                                      (_aspectRatio(_aspect) ??
+                                              (_sourceRatio *
+                                                  rect.width /
+                                                  math.max(
+                                                    rect.height,
+                                                    0.0001,
+                                                  ))) /
+                                          _sourceRatio,
+                                    );
+                                  });
+                                  _scheduleRebuild();
+                                },
+                                color: theme.secondary,
+                              ),
+                            ],
+                          ),
+                        ),
                       )
                     else
                       Image.memory(
@@ -1759,8 +1888,10 @@ class _CropOverlay extends StatelessWidget {
               ),
             ),
             Positioned.fill(
-              child: CustomPaint(
-                painter: _CropPainter(rect: cropRect, color: color),
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _CropPainter(rect: cropRect, color: color),
+                ),
               ),
             ),
             _handle(const Offset(-1, -1), constraints),
@@ -1776,34 +1907,42 @@ class _CropOverlay extends StatelessWidget {
   Widget _handle(Offset dir, BoxConstraints constraints) {
     final isLeft = dir.dx < 0;
     final isTop = dir.dy < 0;
-    return Align(
-      alignment: Alignment(isLeft ? -1 : 1, isTop ? -1 : 1),
+    return Positioned(
+      left:
+          ((isLeft ? cropRect.left : cropRect.right) * constraints.maxWidth -
+                  20)
+              .clamp(0.0, math.max(0.0, constraints.maxWidth - 40)),
+      top:
+          ((isTop ? cropRect.top : cropRect.bottom) * constraints.maxHeight -
+                  20)
+              .clamp(0.0, math.max(0.0, constraints.maxHeight - 40)),
       child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
         onPanUpdate: (details) {
           final dx = details.delta.dx / constraints.maxWidth;
           final dy = details.delta.dy / constraints.maxHeight;
-          Rect next = cropRect;
+          final minWidth = math.min(0.05, cropRect.width);
+          final minHeight = math.min(0.05, cropRect.height);
           double newLeft = cropRect.left;
           double newTop = cropRect.top;
           double newRight = cropRect.right;
           double newBottom = cropRect.bottom;
           if (isLeft) {
-            newLeft = (cropRect.left + dx).clamp(0.0, cropRect.right - 0.05);
+            newLeft = (cropRect.left + dx).clamp(0.0, cropRect.right - minWidth);
           } else {
-            newRight = (cropRect.right + dx).clamp(cropRect.left + 0.05, 1.0);
+            newRight = (cropRect.right + dx).clamp(cropRect.left + minWidth, 1.0);
           }
           if (isTop) {
-            newTop = (cropRect.top + dy).clamp(0.0, cropRect.bottom - 0.05);
+            newTop = (cropRect.top + dy).clamp(0.0, cropRect.bottom - minHeight);
           } else {
-            newBottom = (cropRect.bottom + dy).clamp(cropRect.top + 0.05, 1.0);
+            newBottom = (cropRect.bottom + dy).clamp(cropRect.top + minHeight, 1.0);
           }
-          next = Rect.fromLTRB(newLeft, newTop, newRight, newBottom);
-          onChanged(next);
+          onChanged(Rect.fromLTRB(newLeft, newTop, newRight, newBottom));
         },
         child: Container(
           width: 22,
           height: 22,
-          margin: const EdgeInsets.all(4),
+          margin: const EdgeInsets.all(9),
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,

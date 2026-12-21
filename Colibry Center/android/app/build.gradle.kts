@@ -6,6 +6,10 @@ plugins {
 
 android {
     namespace = "com.colibry.center"
+    sourceSets.getByName("main") {
+        java.srcDir("../../../packages/center_android/kotlin")
+        res.srcDir("../../../packages/center_android/res")
+    }
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
     compileOptions {

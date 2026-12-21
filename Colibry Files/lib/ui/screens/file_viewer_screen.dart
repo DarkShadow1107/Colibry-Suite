@@ -4,6 +4,7 @@ import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import 'package:path/path.dart' as p;
+import '../../services/storage_path.dart';
 import 'package:open_file/open_file.dart';
 import 'package:share_plus/share_plus.dart';
 import 'dart:io' show Platform;
@@ -316,7 +317,7 @@ class FileViewerScreen extends StatelessWidget {
           SnackBar(
             content: Text(
               result.message.isNotEmpty
-                  ? result.message
+                  ? storageMessage(result.message)
                   : 'Could not open file',
             ),
           ),
@@ -326,7 +327,7 @@ class FileViewerScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Could not open file: $e')));
+        ).showSnackBar(SnackBar(content: Text(storageMessage('Could not open file: $e'))));
       }
     }
   }
@@ -456,7 +457,7 @@ class FileViewerScreen extends StatelessWidget {
       if (context.mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(SnackBar(content: Text('Share failed: $e')));
+        ).showSnackBar(SnackBar(content: Text(storageMessage('Share failed: $e'))));
       }
     }
   }
@@ -483,7 +484,7 @@ class FileViewerScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           _propertyRow('Name', file.name, theme),
-          _propertyRow('Path', file.path, theme),
+          _propertyRow('Location', storageLabel(file.path), theme),
           if (!file.isDirectory)
             _propertyRow('Size', file.formattedSize, theme),
           if (!file.isDirectory) _propertyRow('Type', file.mimeType, theme),

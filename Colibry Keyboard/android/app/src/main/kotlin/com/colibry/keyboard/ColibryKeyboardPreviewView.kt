@@ -465,7 +465,6 @@ class ColibryKeyboardPreviewView(
                 pasteClipboard()
             })
             addView(View(context).apply { layoutParams = lp(0, 1, 1f) })
-            addView(iconAction(R.drawable.ic_language, "Switch language") { switchLanguage() })
         } else {
             val candidatesRow = LinearLayout(context).apply {
                 orientation = HORIZONTAL
@@ -578,7 +577,6 @@ class ColibryKeyboardPreviewView(
             })
         }
         addTool(R.drawable.ic_content_paste, "Clipboard") { pasteClipboard() }
-        addTool(R.drawable.ic_language, "Switch language") { switchLanguage() }
         addTool(R.drawable.ic_settings, "Keyboard settings") { toggleQuickSettings() }
         val window = PopupWindow(tools, dp(12 + tools.childCount * 50), dp(56), true).apply {
             elevation = 16f
@@ -747,6 +745,7 @@ class ColibryKeyboardPreviewView(
             layoutParams = lp(0, ViewGroup.LayoutParams.MATCH_PARENT, key.weight)
             background = keyDrawable
             isSoundEffectsEnabled = false
+            if (isSpace) setOnLongClickListener { switchLanguage(); true }
             setOnClickListener { handleKey(key) }
             setOnTouchListener { pressedView, event ->
                 if (event.actionMasked != MotionEvent.ACTION_DOWN && activePressedView !== pressedView) {
@@ -769,7 +768,14 @@ class ColibryKeyboardPreviewView(
                         if (popupEnabled && key.action == Action.Character) {
                             showPopup(pressedView, displayLabel(key))
                         }
-                        if (alternates.size > 1) {
+                        if (isSpace) {
+                            longPressRunnable = Runnable {
+                                if (activePressedView !== pressedView) return@Runnable
+                                keyDrawable.setPressedState(false)
+                                activePressedView = null
+                                pressedView.performLongClick()
+                            }.also { handler.postDelayed(it, android.view.ViewConfiguration.getLongPressTimeout().toLong().coerceAtLeast(450L)) }
+                        } else if (alternates.size > 1) {
                             longPressRunnable = Runnable {
                                 if (activePressedView === pressedView) {
                                     dismissPopup()
@@ -1137,7 +1143,7 @@ class ColibryKeyboardPreviewView(
     private fun keyDescription(key: KeyDef): String = when (key.action) {
         Action.Shift -> "Shift"
         Action.Symbols -> "Symbols"
-        Action.Space -> "Space"
+        Action.Space -> "Space, hold to change language"
         Action.Enter -> "Enter"
         Action.Backspace -> "Backspace"
         Action.Emoji -> "Emoji"

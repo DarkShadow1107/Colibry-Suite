@@ -314,7 +314,7 @@ class SettingsSheet extends StatelessWidget {
                 children: [
                   Text('Version', style: GlassTextStyles.bodyMedium),
                   Text(
-                    '0.95 Beta',
+                    '0.96 Beta',
                     style: GlassTextStyles.bodyMedium.copyWith(
                       color: theme.secondary,
                     ),

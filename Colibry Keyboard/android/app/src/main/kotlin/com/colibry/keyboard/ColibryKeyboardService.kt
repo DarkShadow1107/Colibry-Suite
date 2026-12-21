@@ -819,6 +819,8 @@ class ColibryKeyboardService : InputMethodService() {
         clearPress()
         shiftKey = null
         glideKeyViews.clear()
+        letterBounds.forEach { it.setEmpty() }
+        boundsReady = false
         useGradients = gradientsAllowed()
         root.background = keyboardBackgroundDrawable()
         root.removeAllViews()
@@ -1126,10 +1128,8 @@ class ColibryKeyboardService : InputMethodService() {
             if (symbolsMode || !predictionEnabled) {
                 if (!isSensitiveField()) {
                     addView(makeIconAction(R.drawable.ic_content_paste, "Paste") { pasteFromClipboard() })
-                    addView(makeIconAction(R.drawable.ic_translate, "Translate") { translateCurrentSentence() })
                 }
                 addView(View(this@ColibryKeyboardService).apply { layoutParams = lp(0, 1, 1f) })
-                addView(makeIconAction(R.drawable.ic_language, "Choose keyboard") { showKeyboardPicker() })
             } else {
                 val candidatesRow = LinearLayout(this@ColibryKeyboardService).apply {
                     orientation = LinearLayout.HORIZONTAL
@@ -1226,7 +1226,6 @@ class ColibryKeyboardService : InputMethodService() {
             addTool(R.drawable.ic_content_paste, "Paste") { pasteFromClipboard() }
             addTool(R.drawable.ic_translate, "Translate current sentence") { translateCurrentSentence() }
         }
-        addTool(R.drawable.ic_language, "Language settings") { openLanguageSettings() }
         addTool(R.drawable.ic_settings, "Keyboard settings") { openSettings() }
         val window = PopupWindow(tools, dp(12 + tools.childCount * 50), dp(56), true).apply {
             elevation = 16f
@@ -2003,7 +2002,10 @@ class ColibryKeyboardService : InputMethodService() {
         val isShiftLocked = k.code == -1 && capsLock
         val iconRes = keyIconRes(k)
         val view = if (iconRes != 0) ImageView(this) else KeyboardKeyView(this)
-        if (k.code in 97..122) glideKeyViews[k.code] = view
+        if (k.code in 97..122) {
+            glideKeyViews[k.code] = view
+            view.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> boundsReady = false }
+        }
         if (k.code == -1) shiftKey = view as ImageView
 
         return view.apply {
@@ -2059,6 +2061,7 @@ class ColibryKeyboardService : InputMethodService() {
             )
 
             // Accessibility clicks and normal taps share one commit path.
+            if (isSpace) setOnLongClickListener { showKeyboardPicker(); true }
             setOnClickListener {
                 handleKey(k)
                 if (k.code in 97..122) consumeShift()
@@ -2077,9 +2080,27 @@ class ColibryKeyboardService : InputMethodService() {
     }
 
     private var tapEligible = false
+    private var highlightedKey: View? = null
+
+    private fun highlightKey(view: View?) {
+        if (highlightedKey === view) return
+        (highlightedKey?.background as? KeyboardKeyBackgroundDrawable)?.setPressedState(false)
+        highlightedKey = view
+        (view?.background as? KeyboardKeyBackgroundDrawable)?.setPressedState(true)
+    }
+
+    // Keep the original key through small thumb movements. A deliberate slide
+    // into the next letter previews exactly what a release will type.
+    private fun tapTarget(view: View, key: KeyDef, x: Float, y: Float): View? {
+        if (glideInProgress || isLongPressActive) return null
+        if (tapEligible) return view
+        if (key.code !in 97..122 || kotlin.math.abs(x - keyDownRawX) > view.width * 1.45f ||
+            kotlin.math.abs(y - keyDownRawY) > view.height * 1.3f) return null
+        return glideKeyAt(x, y)?.let(glideKeyViews::get)
+    }
 
     private fun clearPress() {
-        activeKey?.let { (it.background as? KeyboardKeyBackgroundDrawable)?.setPressedState(false) }
+        highlightKey(null)
         activeKey = null
         tapEligible = false
         backspaceRepeatStarted = false
@@ -2099,9 +2120,9 @@ class ColibryKeyboardService : InputMethodService() {
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             // Two thumbs often overlap. Finish an ordinary tap in press order;
             // its later UP must not dismiss the new finger's popup or repeat.
-            val previous = activeKey
+            val previous = highlightedKey
             val previousCode = (previous?.tag as? KeyDef)?.code
-            val rollover = tapEligible && !isLongPressActive && !glideInProgress &&
+            val rollover = !isLongPressActive && !glideInProgress &&
                 !spaceMoved && !backspaceRepeatStarted && !backspaceWordDeleted &&
                 previousCode != null && (previousCode >= 0 || previousCode == -1 || previousCode == -3 || previousCode == -5)
             clearPress()
@@ -2114,9 +2135,16 @@ class ColibryKeyboardService : InputMethodService() {
             spaceMoved = false
             spaceLastX = x
             backspaceWordDeleted = false
-            boundsReady = false
-            (v.background as? KeyboardKeyBackgroundDrawable)?.setPressedState(true)
+            highlightKey(v)
             performToolbarFeedback()
+            if (spaceActive) {
+                longPressRunnable = Runnable {
+                    if (destroyed || activeKey !== v || spaceMoved || !tapEligible || !v.isShown) return@Runnable
+                    clearPress()
+                    lastSpaceTime = 0L
+                    v.performLongClick()
+                }.also { handler.postDelayed(it, accentLongPressMs) }
+            }
             if (key.code == -5) {
                 backspaceRepeating = true
                 backspaceRepeatStarted = false
@@ -2139,7 +2167,7 @@ class ColibryKeyboardService : InputMethodService() {
                 if (popupOnKeyPress) {
                     pendingKeyPopupAnchor = v
                     pendingKeyPopupLabel = displayLabel(key)
-                    handler.postDelayed(keyPopupTask, 8L)
+                    handler.post(keyPopupTask)
                 }
             }
             return
@@ -2159,13 +2187,15 @@ class ColibryKeyboardService : InputMethodService() {
             }
             val dx = x - keyDownRawX
             val dy = y - keyDownRawY
-            if (dx * dx + dy * dy > slop * slop) {
+            if (!tapEligible || dx * dx + dy * dy > slop * slop) {
                 cancelLongPress()
                 if (popup != null || pendingKeyPopupAnchor != null) dismissPopup()
             }
+            highlightKey(tapTarget(v, key, x, y))
             when {
                 key.code == -5 -> {
-                    if (x < backspaceSwipeX - dp(28) && kotlin.math.abs(dy) < v.height) {
+                    if (!backspaceRepeatStarted && x < backspaceSwipeX - dp(36) &&
+                        kotlin.math.abs(dy) < minOf(v.height * .6f, -dx * .65f)) {
                         stopBackspaceRepeat()
                         deleteWordBeforeCursor()
                         backspaceSwipeX = x
@@ -2176,9 +2206,9 @@ class ColibryKeyboardService : InputMethodService() {
                 }
                 spaceActive -> {
                     val delta = x - spaceLastX
-                    if (!spaceMoved && kotlin.math.abs(dy) > kotlin.math.abs(delta)) return
+                    if (!spaceMoved && kotlin.math.abs(dy) * 1.5f > kotlin.math.abs(delta)) return
                     val step = cursorStep
-                    if (kotlin.math.abs(delta) >= (if (spaceMoved) step else maxOf(dp(12).toFloat(), slop))) {
+                    if (kotlin.math.abs(delta) >= (if (spaceMoved) step else maxOf(dp(16).toFloat(), slop))) {
                         val moves = (delta / step).toInt()
                         moveCursor(moves)
                         spaceLastX += moves * step
@@ -2195,9 +2225,11 @@ class ColibryKeyboardService : InputMethodService() {
                     // A slight drift onto the neighbour is a tap correction,
                     // not a word with an automatic trailing space.
                     if (!glideInProgress && glideSequence.length >= 3 &&
+                        glideSequence.any { it != glideSequence.first() && it.code != target } &&
+                        target != glideSequence.first().code &&
                         dx * dx + dy * dy > v.width * v.width * 1.44f) {
                         glideInProgress = true
-                        (v.background as? KeyboardKeyBackgroundDrawable)?.setPressedState(false)
+                        highlightKey(null)
                         performKeyHaptic(v, clockTick = true)
                     }
                 }
@@ -2207,9 +2239,8 @@ class ColibryKeyboardService : InputMethodService() {
         if (event.actionMasked != MotionEvent.ACTION_UP) return
         val alternate = if (isLongPressActive && event.eventTime - event.downTime >= accentLongPressMs)
             longPressAccents.getOrNull(selectedAccentIndex) else null
-        val tap = tapEligible && !spaceMoved && !backspaceRepeatStarted && !backspaceWordDeleted
-        val corrected = if (!tapEligible && !glideInProgress && glideSequence.isNotEmpty())
-            glideKeyAt(x, y)?.let(glideKeyViews::get) else null
+        val tap = if (!spaceMoved && !backspaceRepeatStarted && !backspaceWordDeleted)
+            tapTarget(v, key, x, y) else null
         when {
             alternate != null -> {
                 commitAlternate(alternate)
@@ -2220,9 +2251,9 @@ class ColibryKeyboardService : InputMethodService() {
                 commitGlideWord()
                 consumeShift()
             }
-            tap || corrected != null -> {
+            tap != null -> {
                 clearPress()
-                (corrected ?: v).performClick()
+                tap.performClick()
                 return
             }
         }
@@ -2232,7 +2263,7 @@ class ColibryKeyboardService : InputMethodService() {
 
     private fun glideKeyAt(rawX: Float, rawY: Float): Int? {
         // Raw MotionEvent coordinates are screen relative; global visible
-        // rectangles are window relative for an IME. Measure once per swipe.
+        // rectangles are window relative for an IME. Reuse until layout changes.
         if (!boundsReady) {
             for ((code, view) in glideKeyViews) {
                 view.getLocationOnScreen(point)
@@ -2429,19 +2460,17 @@ class ColibryKeyboardService : InputMethodService() {
         }
         -5 -> R.drawable.ic_backspace
         -6 -> R.drawable.ic_emoji_emotions
-        -9 -> R.drawable.ic_language
         else -> 0
     }
     private fun keyDescription(k: KeyDef): String = when (k.code) {
         -1 -> "Shift"
         -2 -> if (symbolsMode) "Letters" else "Symbols"
-        -3 -> "Space"
+        -3 -> "Space, hold to change language"
         -4 -> returnLabel
         -5 -> "Backspace"
         -6 -> "Emoji"
         -7 -> "More symbols"
         -8 -> "Number symbols"
-        -9 -> "Next keyboard or language"
         else -> displayLabel(k)
     }
 
@@ -2578,30 +2607,13 @@ class ColibryKeyboardService : InputMethodService() {
                 extendedSymbolsMode = !extendedSymbolsMode
                 buildAll()
             }
-            -9 -> switchLanguage()
         }
-    }
-
-    /** Moves to the next enabled keyboard or subtype, like Gboard's globe key. */
-    private fun switchLanguage() {
-        if (Build.VERSION.SDK_INT >= 28 && shouldOfferSwitchingToNextInputMethod() &&
-            switchToNextInputMethod(false)) return
-        showKeyboardPicker()
     }
 
     private fun showKeyboardPicker() {
         (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.showInputMethodPicker()
     }
 
-    private fun openLanguageSettings() {
-        try {
-            startActivity(Intent(Settings.ACTION_INPUT_METHOD_SUBTYPE_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            })
-        } catch (_: Exception) {
-            openSettings()
-        }
-    }
     private fun openSettings() {
         try {
             startActivity(Intent(this, MainActivity::class.java).apply {
@@ -2631,9 +2643,9 @@ class ColibryKeyboardService : InputMethodService() {
         return listOf(
             "123".map(::digit) + KeyDef(-5, "⌫", 1f),
             "456".map(::digit) + when {
-                phone -> digit('+')
-                date || sign -> digit('-')
-                else -> KeyDef(-9, "", 1f)
+                phone -> listOf(digit('+'))
+                date || sign -> listOf(digit('-'))
+                else -> emptyList()
             },
             "789".map(::digit) + KeyDef(-2, "?123", 1f),
             left + KeyDef(48, "0", 3f - left.size) + KeyDef(-4, "\n", 1f),
@@ -2667,8 +2679,7 @@ class ColibryKeyboardService : InputMethodService() {
                 else -> KeyDef(44, ",", 1f)
             },
             KeyDef(-6, "\u263A", 1f),
-            KeyDef(-9, "", 1f),
-            KeyDef(-3, " ", 3f),
+            KeyDef(-3, " ", 4f),
             KeyDef(46, ".", 1f),
             KeyDef(-4, "\n", 1.5f),
         ),

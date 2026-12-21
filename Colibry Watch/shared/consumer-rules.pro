@@ -1,2 +1,1 @@
-# Watch shared rules.
--keep class com.colibry.watch.shared.** { *; }
+# No reflection. Let R8 remove the preview renderer and unused classes on Wear OS.

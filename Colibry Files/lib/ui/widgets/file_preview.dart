@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../services/storage_path.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -548,7 +549,7 @@ class _PreviewMessageContent extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              message,
+              storageMessage(message),
               style: GlassTextStyles.bodySmall.copyWith(
                 color: GlassColors.textMuted,
               ),

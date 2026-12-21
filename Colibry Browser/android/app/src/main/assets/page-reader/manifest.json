@@ -1,0 +1,10 @@
+{
+  "manifest_version": 2,
+  "name": "Colibry page reader",
+  "version": "1.1",
+  "browser_specific_settings": { "gecko": { "id": "page-reader@colibry" } },
+  "permissions": ["geckoViewAddons", "nativeMessaging", "nativeMessagingFromContent"],
+  "content_scripts": [
+    { "matches": ["https://*/*"], "all_frames": false, "js": ["reader.js"], "run_at": "document_end" }
+  ]
+}

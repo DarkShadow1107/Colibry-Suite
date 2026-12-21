@@ -1,0 +1,44 @@
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+  <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+  <Scene backgroundColor="#ff000000">
+    <Group name="interactive" x="0" y="0" width="450" height="450">
+      <Variant mode="AMBIENT" target="alpha" value="0" />
+      <PartImage x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5">
+        <Image resource="dial" />
+      </PartImage>
+      <DigitalClock x="119" y="117" width="280" height="98">
+        <TimeText x="0" y="0" width="280" height="98" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+          <Font family="SYNC_TO_DEVICE" size="68" weight="BOLD" color="#ffffff" />
+        </TimeText>
+      </DigitalClock>
+      <PartText x="172" y="240" width="94" height="36">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="25" weight="NORMAL" color="#ffffff"><Template>%d<Parameter expression="[STEP_COUNT]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText x="272" y="240" width="94" height="36">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="25" weight="NORMAL" color="#ffffff"><Template>%d%%<Parameter expression="[BATTERY_PERCENT]" /></Template></Font>
+        </Text>
+      </PartText>
+      <PartText x="35" y="365" width="380" height="26">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="18" weight="NORMAL" color="#ffffff"><Template>%s · %d %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font>
+        </Text>
+      </PartText>
+    </Group>
+    <Group name="ambient" x="0" y="0" width="450" height="450" alpha="0">
+      <Variant mode="AMBIENT" target="alpha" value="255" />
+      <DigitalClock x="119" y="117" width="280" height="98">
+        <TimeText x="0" y="0" width="280" height="98" format="hh:mm" hourFormat="SYNC_TO_DEVICE" align="CENTER">
+          <Font family="SYNC_TO_DEVICE" size="68" weight="LIGHT" color="#959da8" />
+        </TimeText>
+      </DigitalClock>
+      <PartText x="85" y="312" width="280" height="28">
+        <Text align="CENTER" maxLines="1">
+          <Font family="SYNC_TO_DEVICE" size="20" weight="NORMAL" color="#737b86"><Template>%s · %d %s<Parameter expression="[DAY_OF_WEEK_S]" /><Parameter expression="[DAY]" /><Parameter expression="[MONTH_S]" /></Template></Font>
+        </Text>
+      </PartText>
+    </Group>
+  </Scene>
+</WatchFace>

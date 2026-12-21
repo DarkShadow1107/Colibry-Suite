@@ -2,7 +2,7 @@ name: zenith_notes
 description: "Colibry Notes - a glassmorphic note-taking app with rich text, folders, checklists, and search."
 publish_to: 'none'
 
-version: 0.95.0+95
+version: 0.96.0+100
 
 environment:
   sdk: ^3.10.4

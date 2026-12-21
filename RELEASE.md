@@ -2,7 +2,16 @@
 
 **`build_all.ps1` publishes by default** to the public
 [Colibry-Suite releases](https://github.com/DarkShadow1107/Colibry-Suite/releases).
-`apps.json` lists apps 1–20, including Center at 20. Audio and Converter are deprecated.
+`apps.json` lists apps 1–22, including Center at 20, Center WearOS at 21 and Agent at 22. Audio and Converter are deprecated.
+
+Browser `0.97.0+104` and Agent `0.73.0+82` require matching signing certificates for Ask Agent and open-tab reading. Page chat requires Omni. The Browser IPC minimum remains Agent build 81.
+Watch `0.96.1+101` uses the same version for the companion, receiver and face APKs.
+Agent produces only `Colibry-Agent-arm64-v8a.apk`.
+Phone is at `0.96.3+103` and produces `Colibry-Phone-arm64-v8a.apk`.
+Agent's native runtime needs NDK `28.2.13676358` and CMake `3.22.1`. CMake retrieves
+the pinned llama.cpp, WebRTC VAD, KleidiAI and Khronos OpenCL header sources and verifies their hashes. Python 3 is required to embed OpenCL kernels. Release checks
+require `libagent.so` and reject bundled model or projector files. Publish
+Center with Agent for first-time discovery in the bundled phone catalog.
 
 ## Publishing a beta
 
@@ -36,7 +45,7 @@ both the source build number and the actual APK code; Center compares actual cod
 
 After **every selected app** builds and collection succeeds, `github_release.ps1`
 creates a draft `beta-N` with combined Markdown notes. It uploads only verified
-ARM64 APKs from this run, including Watch's separate Wear OS companion when selected,
+phone (`arm64-v8a`) and watch (`armeabi-v7a`) APKs from this run, including Watch's separate Wear OS companion when selected,
 and `colibry-catalog.json`. It checks GitHub's SHA-256 digests before publishing
 as a prerelease. If upload fails, inspect the draft on GitHub and remove the
 incomplete draft before retrying. Do not publish it manually.
@@ -46,19 +55,58 @@ Partial releases reuse the verified entries for unchanged apps. Keep referenced
 releases and assets available. Center discovers `beta-N` via the public releases
 API (GitHub's `/latest` skips prereleases), validates the catalog and checks each
 download against size, hash, package, version and pinned Android signer.
-The phone installer never selects the Wear APK. First install Center from the
-GitHub release page. Automatic checks use WorkManager and may be deferred by Android.
+The signed `apps` list serves phones and tablets. `wearApps` serves watches,
+including the companion that shares Watch's phone package ID. Sideload each
+Center on its own device first. Successful installs remove the verified cache
+file. Automatic checks use WorkManager and may be deferred by Android.
 
 After changes to the registry or icons run `python branding/generate_icons.py`
-to refresh Center's bundled offline library, then `./check_suite.ps1`.
+to refresh both Centers' bundled offline libraries, then `./check_suite.ps1`.
 Use `-LocalOnly` to skip GitHub. `-SkipFedoraRuntime` and `-AllowDebugSigning`
 also disable publication.
+
+## Recover a failed batch without rebuilding successful apps
+
+Run `.\github_release.ps1` without arguments for the interactive menu. Select
+`0` or `all` for the whole suite, or enter numbers or names such as `17,20`.
+The menu shows APK timestamps and flags missing files. Check the suggested
+start time against your original run. It uses the latest crash report when
+its start matches the oldest selected APK's day, otherwise midnight on the
+newest selected APK's day.
+
+- **V** or **Enter** verifies the selection without uploading.
+- **P** verifies and publishes one public beta.
+- **T** changes the build start time.
+- **A** exits.
+
+The menu only appears on a standalone run without arguments. `build_all.ps1`
+continues directly to publication after a successful signed build.
+
+The collector retains successful APKs even if another app fails. A failed
+batch publishes nothing. Rebuild only the failed selections with `-LocalOnly`,
+then use the original batch's `Started:` timestamp from its crash report
+in `logs/`. For example, if only Center failed:
+
+```powershell
+./build_all.ps1 -Selection 20 -LocalOnly
+$start = '2026-12-17T02:35:27+02:00'   # replace with your original run's start
+./github_release.ps1 -Selection all -Since $start
+./github_release.ps1 -Selection all -Since $start -PublishExisting
+```
+
+The first `github_release.ps1` command verifies the selected files without
+uploading. The second repeats the checks and publishes one beta. Use the same
+selection for both commands. The root and per-app release APKs must match, be
+from the specified run or later, and pass package, device, signing and version
+checks. Watch's companion comes from `Colibry Watch/dist/`. A selection
+containing any missing or invalid app fails before draft creation. If some
+apps were already released, select only the remaining apps instead of `all`.
 
 ## Toolchain
 
 - Flutter 3.38.5
 - Dart 3.10.4
-- Android SDK build-tools with `aapt` and `apksigner`
+- Android SDK build-tools with `aapt`, `apksigner` and `dexdump` (Center WearOS startup check)
 - Java 17 or newer
 
 The root `.fvmrc` pins the Flutter release used by the shared package and
@@ -71,7 +119,7 @@ release script proceeds.
 ```powershell
 ./validate_apps.ps1
 ./build_all.ps1 -LocalOnly
-# build_all.ps1 automatically collects the selected ARM64 outputs.
+# Automatic collection uses ARM64 for phones and ARMv7 for watches.
 # To collect already-built, validated artifacts separately:
 ./collect_arm64.ps1
 # To collect every split ABI in the same run:

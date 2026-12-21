@@ -140,9 +140,10 @@
       "Num": 18,
       "Dir": "Colibry Files WearOS",
       "Name": "Files-WearOS",
+      "Target": "wear",
       "Type": "native",
       "Package": "com.colibry.files.wear",
-      "Description": "Manage files on a Wear OS watch, including FTP transfers and APK installation."
+      "Description": "Browse an FTP server, install APKs and manage files on your watch."
     },
     {
       "Num": 19,
@@ -158,6 +159,24 @@
       "Name": "Center",
       "Package": "com.colibry.center",
       "Description": "Browse the suite, install verified ARM64 APKs and check for updates manually or every 24 hours, including Center itself."
+    },
+    {
+      "Num": 21,
+      "Dir": "Colibry Center WearOS",
+      "Name": "Center-WearOS",
+      "Target": "wear",
+      "Type": "native",
+      "Package": "com.colibry.center.wear",
+      "Description": "Install and update verified Colibry apps directly on your watch."
+    },
+    {
+      "Num": 22,
+      "Dir": "Colibry Agent",
+      "Name": "Agent",
+      "Type": "native",
+      "SupportedAbis": ["arm64-v8a"],
+      "Package": "com.colibry.agent",
+      "Description": "Chat, work with documents and talk offline using optional local AI models on Android 12 or later."
     }
   ]
 }

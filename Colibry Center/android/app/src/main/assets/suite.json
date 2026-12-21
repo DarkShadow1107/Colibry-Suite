@@ -125,14 +125,6 @@
       "Description": "Type with improved touch handling, local predictions, editing gestures and English or Romanian input."
     },
     {
-      "Num": 18,
-      "Dir": "Colibry Files WearOS",
-      "Name": "Files-WearOS",
-      "Type": "native",
-      "Package": "com.colibry.files.wear",
-      "Description": "Manage files on a Wear OS watch, including FTP transfers and APK installation."
-    },
-    {
       "Num": 19,
       "Dir": "Colibry Health",
       "Name": "Health",
@@ -146,6 +138,17 @@
       "Name": "Center",
       "Package": "com.colibry.center",
       "Description": "Browse the suite, install verified ARM64 APKs and check for updates manually or every 24 hours, including Center itself."
+    },
+    {
+      "Num": 22,
+      "Dir": "Colibry Agent",
+      "Name": "Agent",
+      "Type": "native",
+      "SupportedAbis": [
+        "arm64-v8a"
+      ],
+      "Package": "com.colibry.agent",
+      "Description": "Chat, work with documents and talk offline using optional local AI models on Android 12 or later."
     }
   ]
 }

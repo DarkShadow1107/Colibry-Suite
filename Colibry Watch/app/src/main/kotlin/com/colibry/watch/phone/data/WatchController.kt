@@ -11,10 +11,12 @@ import com.colibry.watch.shared.SyncContract
 import com.colibry.watch.shared.WatchConfig
 import com.colibry.watch.shared.WatchFaceId
 import com.google.android.gms.wearable.CapabilityClient
+import com.google.android.gms.wearable.DataClient
+import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataMap
-import com.google.android.gms.wearable.MessageClient
-import com.google.android.gms.wearable.PutDataMapRequest
 import com.google.android.gms.wearable.Wearable
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +25,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 data class WatchDevice(
@@ -40,13 +43,7 @@ data class WatchStatus(
     val sentAt: Long,
 )
 
-/**
- * Talks to the Wear OS companion through the Wear Data Layer.
- *
- * Node discovery is live while the UI is visible; pushes write the selected
- * face to a data item and also send a message so an already-running watch face
- * updates immediately. Nothing polls in the background.
- */
+/** Send the selected package to one watch and observe confirmed installs. */
 class WatchController(context: Context) {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -55,9 +52,13 @@ class WatchController(context: Context) {
     private val dataClient = Wearable.getDataClient(appContext)
     private val messageClient = Wearable.getMessageClient(appContext)
 
-    private val messageListener = MessageClient.OnMessageReceivedListener { event ->
-        if (event.path == SyncContract.PATH_WATCHFACE_STATUS) {
-            _note.value = statusText(event.data.toString(Charsets.UTF_8))
+    private val statusListener = DataClient.OnDataChangedListener { events ->
+        for (event in events) {
+            val item = event.dataItem
+            if (event.type == DataEvent.TYPE_CHANGED && item.uri.path == SyncContract.PATH_STATUS &&
+                item.uri.host == devices.value.firstOrNull()?.id) {
+                item.data?.let { _status.value = decodeStatus(it) }
+            }
         }
     }
 
@@ -71,12 +72,12 @@ class WatchController(context: Context) {
     val note: StateFlow<String?> = _note.asStateFlow()
 
     fun start() {
-        messageClient.addListener(messageListener)
+        dataClient.addListener(statusListener)
         refresh()
     }
 
     fun stop() {
-        messageClient.removeListener(messageListener)
+        dataClient.removeListener(statusListener)
         scope.cancel()
     }
 
@@ -108,51 +109,59 @@ class WatchController(context: Context) {
         }
     }
 
-    /**
-     * Sends the selected Watch Face Format package over a Wear channel and
-     * asks the watch bridge to install and activate it. The watch face is not
-     * a normal app install: the bridge owns the system Watch Face Push call.
-     */
+    private var queued: Pair<WatchConfig, WatchDevice>? = null
+
     fun push(config: WatchConfig, device: WatchDevice) {
-        if (_pushing.value) return
+        if (_pushing.value) {
+            queued = config to device
+            return
+        }
         scope.launch {
             _pushing.value = true
+            _note.value = "Sending ${config.face.title} to ${device.name}…"
             try {
-                val apk = appContext.assets.open("watchfaces/${config.face.key}.apk").readBytes()
-                val token = readToken(config.face.key)
-                if (token.isNullOrEmpty()) {
-                    throw IllegalStateException("This face has not been validated for Watch Face Push yet.")
+                val response = transfer(config, device)
+                _note.value = when (response.substringBefore(':')) {
+                    "active" -> "${config.face.title} is active."
+                    "manual" -> "Installed. Touch and hold the current watch face, then choose ${config.face.title}."
+                    "permission-required" -> "Installed. Open Watch on your watch and allow activation."
+                    "error" -> "Watch: ${response.substringAfter(':')}"
+                    else -> "Update Watch on both devices and try again."
                 }
-                // Keep the watch preview selection in sync as well.
-                runCatching {
-                    dataClient.putDataItem(
-                        PutDataMapRequest.create(SyncContract.PATH_CONFIG).apply {
-                            dataMap.putString(SyncContract.KEY_FACE, config.face.key)
-                            dataMap.putString(SyncContract.KEY_THEME, config.theme.id)
-                            dataMap.putLong(SyncContract.KEY_REVISION, config.revision)
-                            dataMap.putLong(SyncContract.KEY_SENT_AT, System.currentTimeMillis())
-                        }.asPutDataRequest(),
-                    ).awaitResult()
-                }
-
-                // MessageClient carries the whole package in one ordered
-                // message; WFF APKs are small enough for the payload limit.
-                val header = "${config.face.key}\n$token\ntrue\n".toByteArray(Charsets.UTF_8)
-                val payload = ByteArray(header.size + apk.size)
-                header.copyInto(payload)
-                apk.copyInto(payload, header.size)
-                messageClient.sendMessage(
-                    device.id,
-                    SyncContract.PATH_WATCHFACE_INSTALL,
-                    payload,
-                ).awaitResult()
-                _note.value = "Sending ${config.face.title} to ${device.name}…"
             } catch (error: Exception) {
-                _note.value = error.message ?: "The watch did not accept the face."
+                _note.value = "No reply. Check the connection and update Watch on both devices."
             } finally {
                 _pushing.value = false
+                queued?.let { (next, target) ->
+                    queued = null
+                    push(next, target)
+                }
             }
         }
+    }
+
+    private suspend fun transfer(config: WatchConfig, device: WatchDevice): String = withContext(Dispatchers.IO) {
+        val assets = appContext.assets
+        val token = assets.open("watchfaces/tokens.json").bufferedReader().use {
+            JSONObject(it.readText()).getString(config.assetKey)
+        }
+        val apk = assets.open("watchfaces/${config.assetKey}.apk").use { it.readBytes() }
+        require(apk.size in 1..SyncContract.MAX_PACKAGE_BYTES)
+        for (start in apk.indices step SyncContract.CHUNK_BYTES) {
+            val count = minOf(SyncContract.CHUNK_BYTES, apk.size - start)
+            val bytes = ByteArrayOutputStream()
+            DataOutputStream(bytes).use {
+                it.writeUTF(config.encode())
+                it.writeUTF(token)
+                it.writeInt(apk.size)
+                it.writeInt(start)
+                it.write(apk, start, count)
+            }
+            val answer = messageClient.sendRequest(device.id, SyncContract.PATH_PACKAGE, bytes.toByteArray())
+                .awaitResult()?.decodeToString().orEmpty()
+            if (answer != "next") return@withContext answer
+        }
+        "error:Incomplete transfer. Send the face again."
     }
 
     /**
@@ -160,9 +169,9 @@ class WatchController(context: Context) {
      * sideloaded when Watch Face Push is unavailable (older Wear OS, or a
      * watch that does not support the push API). Returns the saved location.
      */
-    fun saveFaceApk(face: WatchFaceId): String? {
+    fun saveFaceApk(config: WatchConfig): String? {
         return try {
-            val fileName = "Colibry-${face.key}.apk"
+            val fileName = "Colibry-${config.assetKey}.apk"
             val resolver = appContext.contentResolver
             val target: Uri
             val displayPath: String
@@ -182,7 +191,7 @@ class WatchController(context: Context) {
                 displayPath = file.absolutePath
             }
             resolver.openOutputStream(target)?.use { output ->
-                appContext.assets.open("watchfaces/${face.key}.apk").use { it.copyTo(output) }
+                appContext.assets.open("watchfaces/${config.assetKey}.apk").use { it.copyTo(output) }
             } ?: return null
             _note.value = "Saved $displayPath - sideload it on the watch."
             displayPath
@@ -192,27 +201,14 @@ class WatchController(context: Context) {
         }
     }
 
-    private fun readToken(face: String): String? = try {        val json = JSONObject(
-            appContext.assets.open("watchfaces/tokens.json").readBytes().toString(Charsets.UTF_8),
-        )
-        json.optString(face).takeIf { it.isNotEmpty() }
-    } catch (_: Exception) {
-        null
-    }
-
-    private fun statusText(payload: String): String = when {
-        payload.startsWith("active:") -> "Watch face installed and active."
-        payload.startsWith("installed:") -> "Installed. Open Watch on the watch to activate it."
-        payload.startsWith("permission-required:") ->
-            "Allow Watch to change the watch face."
-        payload.startsWith("error:") -> "Watch: ${payload.removePrefix("error:")}"
-        else -> payload
-    }
-
     private suspend fun readStatus(nodeId: String): WatchStatus? {
         val uri = Uri.parse("wear://$nodeId${SyncContract.PATH_STATUS}")
         val item = runCatching { dataClient.getDataItem(uri).awaitResult() }.getOrNull() ?: return null
-        val data = DataMap.fromByteArray(item.data ?: return null)
+        return item.data?.let { decodeStatus(it) }
+    }
+
+    private fun decodeStatus(bytes: ByteArray): WatchStatus {
+        val data = DataMap.fromByteArray(bytes)
         return WatchStatus(
             face = WatchFaceId.byKey(data.getString(SyncContract.KEY_FACE)),
             theme = SuiteTheme.byId(data.getString(SyncContract.KEY_THEME)),

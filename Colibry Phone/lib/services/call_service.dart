@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -24,6 +25,7 @@ class CallOverlayData {
   final String number;
   final String name;
   final bool isIncoming;
+  final Uint8List? contactPhoto;
   final VoidCallback? onDismiss;
   final Duration? initialDuration;
 
@@ -31,6 +33,7 @@ class CallOverlayData {
     required this.number,
     required this.name,
     this.isIncoming = false,
+    this.contactPhoto,
     this.onDismiss,
     this.initialDuration,
   });
@@ -62,6 +65,9 @@ class CallService {
   Stream<IncomingCallInfo> get onIncomingCall => _incomingCallController.stream;
   Stream<IncomingCallInfo> get onOutgoingCall => _outgoingCallController.stream;
   Stream<NativeCallState> get onCallStateChanged => _callStateController.stream;
+  final _speakerChanges = StreamController<bool>.broadcast();
+  Stream<bool> get onSpeakerChanged => _speakerChanges.stream;
+  bool speakerActive = false;
   Stream<CallOverlayData> get onCallOverlay => _callOverlayController.stream;
   Stream<Map<String, dynamic>> get onPostCall => _postCallController.stream;
 
@@ -77,12 +83,14 @@ class CallService {
     required String number,
     required String name,
     bool isIncoming = false,
+    Uint8List? contactPhoto,
   }) {
     final existing = _lastCallOverlay;
     if (existing != null &&
         existing.number == number &&
         existing.name == name &&
         existing.isIncoming == isIncoming &&
+        listEquals(existing.contactPhoto, contactPhoto) &&
         _currentState != NativeCallState.disconnected &&
         _currentState != NativeCallState.idle) {
       return;
@@ -91,6 +99,7 @@ class CallService {
       number: number,
       name: name,
       isIncoming: isIncoming,
+      contactPhoto: contactPhoto,
     );
     _lastCallOverlay = data;
     _lastCompletedDuration = null;
@@ -119,15 +128,27 @@ class CallService {
         final args = call.arguments as Map<dynamic, dynamic>;
         final number = args['number'] as String? ?? 'Unknown';
         final name = args['name'] as String? ?? '';
+        final photo = args['photo'] is Uint8List ? args['photo'] as Uint8List : null;
         _handleIncomingCallData(number, name);
-        showCallOverlay(number: number, name: name, isIncoming: true);
+        showCallOverlay(
+          number: number,
+          name: name,
+          isIncoming: true,
+          contactPhoto: photo,
+        );
       }
       if (call.method == 'outgoingCall') {
         final args = call.arguments as Map<dynamic, dynamic>;
         final number = args['number'] as String? ?? 'Unknown';
         final name = args['name'] as String? ?? '';
+        final photo = args['photo'] is Uint8List ? args['photo'] as Uint8List : null;
         _handleOutgoingCallData(number, name);
-        showCallOverlay(number: number, name: name, isIncoming: false);
+        showCallOverlay(
+          number: number,
+          name: name,
+          isIncoming: false,
+          contactPhoto: photo,
+        );
       }
       return null;
     });
@@ -137,6 +158,11 @@ class CallService {
       (event) {
         if (event is Map) {
           final eventType = event['event'] as String?;
+          final speaker = event['speaker'];
+          if (speaker is bool && speakerActive != speaker) {
+            speakerActive = speaker;
+            _speakerChanges.add(speaker);
+          }
           final state = event['state'] as String?;
 
           // Process state first so incoming/outgoing handlers see the latest state
@@ -202,8 +228,14 @@ class CallService {
             }
             final number = event['number'] as String? ?? 'Unknown';
             final name = event['name'] as String? ?? '';
+            final photo = event['photo'] is Uint8List ? event['photo'] as Uint8List : null;
             _handleIncomingCallData(number, name);
-            showCallOverlay(number: number, name: name, isIncoming: true);
+            showCallOverlay(
+              number: number,
+              name: name,
+              isIncoming: true,
+              contactPhoto: photo,
+            );
           }
           if (eventType == 'outgoing') {
             if (_currentState == NativeCallState.disconnected ||
@@ -215,8 +247,14 @@ class CallService {
             }
             final number = event['number'] as String? ?? 'Unknown';
             final name = event['name'] as String? ?? '';
+            final photo = event['photo'] is Uint8List ? event['photo'] as Uint8List : null;
             _handleOutgoingCallData(number, name);
-            showCallOverlay(number: number, name: name, isIncoming: false);
+            showCallOverlay(
+              number: number,
+              name: name,
+              isIncoming: false,
+              contactPhoto: photo,
+            );
           }
         }
       },
@@ -237,7 +275,13 @@ class CallService {
         final isIncoming = pending['type'] == 'incoming';
         final number = pending['number'] as String? ?? 'Unknown';
         final name = pending['name'] as String? ?? '';
-        showCallOverlay(number: number, name: name, isIncoming: isIncoming);
+        final photo = pending['photo'] is Uint8List ? pending['photo'] as Uint8List : null;
+        showCallOverlay(
+          number: number,
+          name: name,
+          isIncoming: isIncoming,
+          contactPhoto: photo,
+        );
       }
     } catch (e) {
       debugPrint('CallService: Error checking pending call: $e');
@@ -492,6 +536,7 @@ class CallService {
     _incomingCallController.close();
     _outgoingCallController.close();
     _callStateController.close();
+    _speakerChanges.close();
     _callOverlayController.close();
     _postCallController.close();
   }

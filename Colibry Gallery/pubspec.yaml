@@ -2,7 +2,7 @@ name: zenith_gallery
 description: "Colibry Gallery - a glassmorphic photo gallery with full storage access, EXIF, advanced editing, and a rich info panel."
 publish_to: 'none'
 
-version: 0.95.0+95
+version: 0.96.0+100
 
 environment:
   sdk: ^3.10.4

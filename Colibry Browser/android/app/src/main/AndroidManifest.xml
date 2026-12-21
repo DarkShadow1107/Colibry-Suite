@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Internet and network -->
+    <uses-permission android:name="com.colibry.agent.permission.PAGE_CHAT" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -68,11 +69,14 @@
                 <data android:scheme="https" />
             </intent-filter>
         </activity>
+        <provider android:name=".OpenTabProvider" android:authorities="com.colibry.browser.openpage"
+            android:exported="true" android:permission="com.colibry.agent.permission.PAGE_CHAT" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
     <queries>
+        <package android:name="com.colibry.agent" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />

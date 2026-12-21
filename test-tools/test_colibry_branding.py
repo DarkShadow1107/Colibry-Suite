@@ -22,8 +22,8 @@ class BrandingTest(unittest.TestCase):
                 self.assertTrue(project.name.startswith('Colibry '))
                 android = project / 'android' if (project / 'android/app').is_dir() else project
                 expected_id = 'com.colibry.' + re.sub('[^a-z]', '', app['Name'].lower())
-                if app['Name'] == 'Files-WearOS':
-                    expected_id = 'com.colibry.files.wear'
+                if app.get('Target') == 'wear':
+                    expected_id = 'com.colibry.' + app['Name'].removesuffix('-WearOS').lower() + '.wear'
                 builds = list((android / 'app').glob('build.gradle*'))
                 self.assertTrue(builds)
                 for build in builds:
@@ -36,7 +36,7 @@ class BrandingTest(unittest.TestCase):
                     key = label.removeprefix('@string/')
                     strings = ET.parse(android / 'app/src/main/res/values/strings.xml')
                     label = strings.find(f"string[@name='{key}']").text
-                expected = {'Game-Center': 'Game Center', 'Files-WearOS': 'Files'}.get(app['Name'], app['Name'])
+                expected = app['Name'].removesuffix('-WearOS').replace('-', ' ')
                 self.assertEqual(label, expected)
                 for component in application:
                     if component.find(".//category[@{%s}name='android.intent.category.LAUNCHER']" % ANDROID[1:-1]) is not None:

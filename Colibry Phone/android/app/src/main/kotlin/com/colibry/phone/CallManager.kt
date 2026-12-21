@@ -15,6 +15,43 @@ object CallManager {
     private var currentCall: Call? = null
     private val managedCalls = linkedSetOf<Call>()
     private val notificationTokens = mutableMapOf<Call, String>()
+    private val callers = mutableMapOf<Call, CallerInfo>()
+    private val fullScreenCalls = mutableSetOf<Call>()
+    fun caller(call: Call): CallerInfo? = callers[call]
+    fun setCaller(call: Call, info: CallerInfo?) {
+        if (call !in managedCalls) return
+        if (callers[call] == info) return
+        if (info == null) callers.remove(call) else callers[call] = info
+        if (currentCall === call) onVisibleCallChanged?.invoke()
+    }
+    fun requestFullScreen(call: Call, enabled: Boolean) {
+        if (enabled) fullScreenCalls.add(call) else fullScreenCalls.remove(call)
+    }
+    fun wantsFullScreen(call: Call): Boolean = call in fullScreenCalls
+
+    var startedLocked = false
+    var callWindowFocused = false
+        set(value) {
+            if (field == value) return
+            field = value
+            onCallWindowFocus?.invoke()
+        }
+    var onCallWindowFocus: (() -> Unit)? = null
+    var routeChosen = false
+    private var speakerActive = false
+    fun updateSpeaker(active: Boolean) {
+        if (speakerActive == active) return
+        speakerActive = active
+        notifyAllSinks(mapOf("event" to "audioRoute", "speaker" to active))
+    }
+    var onEarCoveredChanged: ((Boolean) -> Unit)? = null
+    var earCovered = false
+        set(value) {
+            if (field == value) return
+            field = value
+            onEarCoveredChanged?.invoke(value)
+        }
+    var onCallsFinished: (() -> Unit)? = null
     private val eventSinks = mutableListOf<EventChannel.EventSink>()
     private var inCallService: InCallService? = null
     private var endpoints: List<CallEndpoint> = emptyList()
@@ -80,6 +117,8 @@ object CallManager {
 
     fun onCallRemoved(call: Call) {
         managedCalls.remove(call)
+        callers.remove(call)
+        fullScreenCalls.remove(call)
         notificationTokens.remove(call)
         if (currentCall === call) {
             currentCall = preferredCall()
@@ -104,8 +143,13 @@ object CallManager {
 
     fun clearCalls() {
         managedCalls.clear()
+        callers.clear()
+        fullScreenCalls.clear()
         notificationTokens.clear()
         currentCall = null
+        routeChosen = false
+        callWindowFocused = false
+        updateSpeaker(false)
     }
     
     fun getCurrentCall(): Call? = currentCall
@@ -113,8 +157,8 @@ object CallManager {
     fun callForNotification(token: String): Call? =
         notificationTokens.entries.firstOrNull { it.value == token }?.key
 
-    fun hasLiveCall(): Boolean {
-        val call = currentCall ?: return false
+    private fun isLive(call: Call?): Boolean {
+        call ?: return false
         return try {
             when (call.state) {
                 Call.STATE_DISCONNECTED,
@@ -126,6 +170,10 @@ object CallManager {
             false
         }
     }
+
+    fun hasLiveCall(): Boolean = isLive(currentCall)
+
+    fun hasAnyLiveCall(): Boolean = managedCalls.any { isLive(it) }
     
     fun answerCall(): Boolean {
         val call = currentCall?.takeIf { it.state == Call.STATE_RINGING } ?: return false
@@ -153,11 +201,14 @@ object CallManager {
         return runCatching { service.setMuted(muted) }.isSuccess
     }
     
-    fun toggleSpeaker(speakerOn: Boolean): Boolean {
+    fun toggleSpeaker(speakerOn: Boolean, initial: Boolean = false): Boolean {
         val service = inCallService ?: return false
+        if (!initial) routeChosen = true
         return try {
             if (Build.VERSION.SDK_INT >= 34 && endpoints.isNotEmpty()) {
-                val types = if (speakerOn) listOf(CallEndpoint.TYPE_SPEAKER) else listOf(
+                val types = if (speakerOn) listOf(CallEndpoint.TYPE_SPEAKER)
+                else if (initial) listOf(CallEndpoint.TYPE_WIRED_HEADSET, CallEndpoint.TYPE_EARPIECE)
+                else listOf(
                     CallEndpoint.TYPE_BLUETOOTH, CallEndpoint.TYPE_WIRED_HEADSET, CallEndpoint.TYPE_EARPIECE,
                 )
                 val target = types.firstNotNullOfOrNull { type -> endpoints.firstOrNull { it.endpointType == type } }
@@ -217,14 +268,13 @@ object CallManager {
         val number = handle?.schemeSpecificPart ?: "Unknown"
         val stateString = getStateString(state)
         
-        android.util.Log.d("FlutterPhone", "Call state changed: $stateString for $number")
-        
         val stateInfo = mapOf(
             "event" to "stateChanged",
             "number" to number,
             "state" to stateString,
             "callId" to notificationTokens[call],
             "connectedAt" to details?.connectTimeMillis,
+            "speaker" to speakerActive,
         )
         
         notifyAllSinks(stateInfo)

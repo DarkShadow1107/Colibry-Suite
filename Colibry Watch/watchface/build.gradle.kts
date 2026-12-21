@@ -4,13 +4,16 @@ plugins {
     id("com.android.application")
 }
 
-/**
- * Watch Face Format packages published through Watch Face Push.
- *
- * Every flavor is a complete WFF watch face APK with its own package name
- * (`com.colibry.watch.watchfacepush.<face>`), matching the package of the Wear
- * bridge that calls the Watch Face Push API. The APKs contain no code.
- */
+// A pushed package cannot read the companion's preferences. Bake each palette
+// into its own validated variant, retaining the original IDs for Midnight.
+val faces = listOf("tetris", "flip", "aurora", "orbit", "analog",
+    "digital", "equalizer", "starfield", "matrix", "tetromino",
+    "pulse", "stride", "summit", "relay", "tempo", "oxygen",
+    "lanes", "target", "vitals", "trail", "studio", "circuit",
+    "eclipse", "ridge", "metro", "vinyl")
+val palettes = listOf("", "emerald", "solar", "cyberpunk", "nothing")
+val layoutsByKey = faces.flatMap { face -> palettes.map { (face + it) to face } }.toMap()
+val dials = rootProject.layout.projectDirectory.dir("app/src/main/assets/dials")
 android {
     namespace = "com.colibry.watch.watchface"
     compileSdk = 36
@@ -19,22 +22,17 @@ android {
         applicationId = "com.colibry.watch.watchfacepush.default"
         minSdk = 33
         targetSdk = 36
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 101
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.96.1"
     }
 
     enableKotlin = false
 
     flavorDimensions += "face"
-    productFlavors {
-        listOf(
-            "tetris", "flip", "aurora", "orbit", "analog",
-            "digital", "equalizer", "starfield", "matrix", "tetromino",
-        ).forEach { face ->
-            create(face) {
-                dimension = "face"
-                applicationId = "com.colibry.watch.watchfacepush.$face"
-            }
+    for (key in layoutsByKey.keys) {
+        productFlavors.create(key) {
+            dimension = "face"
+            applicationId = "com.colibry.watch.watchfacepush.$key"
         }
     }
 
@@ -55,17 +53,26 @@ android {
     }
 }
 
-tasks.register<Sync>("publishWatchFaces") {
+androidComponents.onVariants { variant ->
+    val key = variant.productFlavors.single { it.first == "face" }.second
+    val face = layoutsByKey.getValue(key)
+    // Midnight already includes src/<face>/res as its default flavor directory.
+    val res = checkNotNull(variant.sources.res)
+    if (key != face) res.addStaticSourceDirectory("src/$face/res")
+    res.addStaticSourceDirectory(dials.dir(key).asFile.absolutePath)
+}
+
+val publishWatchFaces by tasks.registering(Sync::class) {
+    dependsOn("assembleRelease")
     from(layout.buildDirectory.dir("outputs/apk")) {
-        include("**/*.apk")
+        for (key in layoutsByKey.keys) {
+            include("$key/release/watchface-$key-release.apk")
+        }
+        includeEmptyDirs = false
         eachFile {
             relativePath = org.gradle.api.file.RelativePath(true, name)
         }
-        rename { name ->
-            val base = name.removeSuffix(".apk")
-            val face = base.split('-').firstOrNull { it != "watchface" && it != "release" } ?: base
-            "$face.apk"
-        }
+        rename { it.removePrefix("watchface-").removeSuffix("-release.apk") + ".apk" }
     }
     into(rootProject.layout.projectDirectory.dir("dist/watchfaces"))
 }
@@ -75,8 +82,13 @@ tasks.matching { it.name == "assembleRelease" }.configureEach {
 }
 
 val generateTokens by tasks.registering(GenerateWatchFaceTokens::class) {
-    dependsOn("assembleRelease")
-    apkDirectory.set(layout.buildDirectory.dir("outputs/apk"))
+    dependsOn(publishWatchFaces)
+    // The Wear companion is copied into dist/ as well. Its Copy task owns the
+    // whole dist directory as an output, so tell Gradle the ordering is
+    // intentional instead of failing on an implicit-dependency check.
+    mustRunAfter(":wear:copyWearRelease")
+    apkDirectory.set(rootProject.layout.projectDirectory.dir("dist/watchfaces"))
+    expectedCount.set(faces.size * palettes.size)
     marketplacePackage.set("com.colibry.watch")
     outputFile.set(layout.buildDirectory.file("generated/watchface-tokens/tokens.json"))
 }

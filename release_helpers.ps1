@@ -23,6 +23,22 @@ function Resolve-ZenithApps {
   return $Selected.ToArray()
 }
 
+function Get-ColibryApks {
+  param([Parameter(Mandatory)] $App, [string[]]$Abis)
+  $Target = if ($App.Target -eq 'wear') { 'wear' } else { 'phone' }
+  if (!$Abis) {
+    $Abis = if ($Target -eq 'wear') { 'armeabi-v7a' } else { 'arm64-v8a' }
+  }
+  foreach ($Abi in $Abis) {
+    if ($App.SupportedAbis -and $Abi -notin $App.SupportedAbis) { continue }
+    [pscustomobject]@{ Name="Colibry-$($App.Name)-$Abi.apk"; Abi=$Abi; Target=$Target }
+  }
+  # Watch builds a separate companion with the same package ID as the phone app.
+  if ($App.Name -eq 'Watch') {
+    [pscustomobject]@{ Name='Colibry-Watch-wear-armeabi-v7a.apk'; Abi='armeabi-v7a'; Target='wear' }
+  }
+}
+
 function Get-ZenithJavaMajor {
   param([Parameter(Mandatory)] [string]$JavaHome)
   $Java = Join-Path $JavaHome 'bin\java.exe'
@@ -278,6 +294,32 @@ function Get-ZenithApkMetadata {
   }
 }
 
+function Assert-ColibryCenterStartup {
+  param([Parameter(Mandatory)] [string]$Path)
+
+  # Verify the packaged bytecode: a class name in R8's mapping does not prove
+  # that Room can construct it. Windows dexdump needs an uncompressed DEX file.
+  $Dexdump = Find-ZenithSdkTool -Name 'dexdump'
+  if (!$Dexdump) { throw 'Android build-tools dexdump is required to verify Center WearOS startup.' }
+  $TempDex = Join-Path ([IO.Path]::GetTempPath()) "$([guid]::NewGuid()).dex"
+  $Archive = [IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $Path).FullName)
+  try {
+    foreach ($Entry in $Archive.Entries) {
+      if ($Entry.FullName -cnotmatch '^classes\d*\.dex$') { continue }
+      [IO.Compression.ZipFileExtensions]::ExtractToFile($Entry, $TempDex, $true)
+      $Dump = (& $Dexdump -l xml $TempDex 2>&1) -join "`n"
+      if ($LASTEXITCODE -ne 0) { throw "dexdump failed to read $($Entry.FullName) in $Path." }
+      if ($Dump -cmatch '<constructor name="WorkDatabase_Impl"\s+type="androidx\.work\.impl\.WorkDatabase_Impl"[^>]*visibility="public"\s*>\s*</constructor>') {
+        return
+      }
+    }
+    throw "Center WearOS cannot start: missing public WorkDatabase_Impl() in $Path. Check the release R8 rules."
+  } finally {
+    $Archive.Dispose()
+    [IO.File]::Delete($TempDex)
+  }
+}
+
 function Assert-ZenithApkArtifact {
   param(
     [Parameter(Mandatory = $true)] [string]$Path,
@@ -336,6 +378,19 @@ function Assert-ZenithApkArtifact {
       if ($ExpectedVersionCodes -notcontains $Metadata.VersionCode) {
         throw "APK '$Path' has versionCode $($Metadata.VersionCode), expected one of $($ExpectedVersionCodes -join ', ')."
       }
+    }
+    if ($Metadata.PackageName -ceq 'com.colibry.center.wear') {
+      Assert-ColibryCenterStartup -Path $Path
+    }
+    if ($Metadata.PackageName -ceq 'com.colibry.agent') {
+      # Shared by the build, collection and standalone GitHub recovery paths.
+      $Archive = [IO.Compression.ZipFile]::OpenRead($Artifact.FullName)
+      try {
+        if ($Archive.Entries.FullName -match '(?i)(\.gguf($|\.)|(^|/)mmproj[^/]*$)' -or
+            !$Archive.GetEntry('lib/arm64-v8a/libagent.so')) {
+          throw 'Agent must contain its ARM64 runtime and no GGUF weights or projectors.'
+        }
+      } finally { $Archive.Dispose() }
     }
   }
 

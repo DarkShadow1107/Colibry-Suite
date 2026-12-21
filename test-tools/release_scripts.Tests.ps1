@@ -5,6 +5,32 @@ $Root = Split-Path -Parent $PSScriptRoot
 $Apps = @((Get-Content -LiteralPath (Join-Path $Root 'apps.json') -Raw | ConvertFrom-Json).apps)
 
 Describe 'Independent beta releases' {
+  It 'offers verification by default and publishes only the chosen apps from the interactive menu' {
+    $Sandbox = Join-Path $TestDrive 'menu'
+    $Dist = Join-Path $Sandbox 'dist'
+    New-Item -ItemType Directory -Path $Dist -Force | Out-Null
+    Copy-Item (Join-Path $Root 'github_release.ps1') $Sandbox
+    . (Join-Path $Sandbox 'github_release.ps1')
+    $Registry = @{apps=$Apps}
+    foreach ($Name in 'Keyboard','Center') {
+      Set-Content -LiteralPath "$Dist/Colibry-$Name-arm64-v8a.apk" -Value 'fixture'
+    }
+    $Answers = [Collections.Generic.Queue[string]]::new([string[]]@(
+      '0', '17,20', '', 'Center', 'T', '2025-01-02T03:04:05', 'P', 'A'
+    ))
+    function Read-Host { $Answers.Dequeue() }
+    # All includes missing artifacts; re-prompt rather than releasing a subset.
+    $Preview = Read-ColibryReleaseMenu $Registry 3>$null 6>$null
+    ($Preview.Apps.Name -join ',') | Should Be 'Keyboard,Center'
+    $Preview.Publish | Should Be $false
+    $Publish = Read-ColibryReleaseMenu $Registry 6>$null
+    $Publish.Apps.Count | Should Be 1
+    $Publish.Apps[0].Name | Should Be 'Center'
+    $Publish.Since.ToString('s') | Should Be '2025-01-02T03:04:05'
+    $Publish.Publish | Should Be $true
+    $Aborted = Read-ColibryReleaseMenu $Registry 6>$null
+    ($null -eq $Aborted) | Should Be $true
+  }
   It 'chooses the largest numeric code and rejects ambiguous release notes' {
     $Folder = Join-Path $TestDrive 'releases'
     New-Item -ItemType Directory -Path $Folder | Out-Null
@@ -49,25 +75,26 @@ Describe 'Independent beta releases' {
     $Dist = Join-Path $Sandbox 'dist'
     New-Item -ItemType Directory -Path $Dist -Force | Out-Null
     Copy-Item (Join-Path $Root 'github_release.ps1') $Sandbox
+    function Read-Host { throw 'The build script must never see a release prompt.' }
     . (Join-Path $Sandbox 'github_release.ps1')
     $Registry = @{repository='example/fixture'; apps=$Apps}
     $Versions = @{}
     foreach ($App in $Apps) {
       $Versions[$App.Name] = Get-ColibryRelease (Join-Path $Root $App.Dir)
-      Set-Content -LiteralPath "$Dist/Colibry-$($App.Name)-arm64-v8a.apk" -Value $App.Package
+      $Abi = if ($App.Num -in 18,21) { 'armeabi-v7a' } else { 'arm64-v8a' }
+      Set-Content -LiteralPath "$Dist/Colibry-$($App.Name)-$Abi.apk" -Value $App.Package
     }
-    $Wear = Join-Path $Sandbox 'Colibry Watch/dist'
-    New-Item -ItemType Directory -Path $Wear -Force | Out-Null
-    Set-Content -LiteralPath "$Wear/Colibry-Watch-wear.apk" -Value 'com.colibry.watch'
+    Set-Content -LiteralPath "$Dist/Colibry-Watch-wear-armeabi-v7a.apk" -Value 'com.colibry.watch'
     $Calls = [Collections.Generic.List[string]]::new()
     $Key = [Security.Cryptography.RSA]::Create(2048)
-    $Pub = $Key.ExportParameters($false)
     function Get-ColibryGitHubHeaders { @{} }
     function Get-ColibryCatalogKey { $Key }
     function Assert-ZenithApkArtifact {}
     function Get-ZenithApkMetadata($Path) {
-      @{PackageName=(Get-Content -LiteralPath $Path); VersionName='0.95.0'; VersionCode=95
-        WatchRequired=($Path -match '-wear(os)?-'); NativeCode="native-code: 'arm64-v8a'"; MinSdk=26}
+      $Watch = $Path -match '-wear(os)?-'
+      $Native = if ($Watch) { "native-code: 'armeabi-v7a'" } else { "native-code: 'arm64-v8a'" }
+      @{PackageName=(Get-Content -LiteralPath $Path); VersionName=$Version.Name; VersionCode=$Version.Code
+        WatchRequired=$Watch; NativeCode=$Native; MinSdk=26}
     }
     function Invoke-RestMethod($Uri,$Headers,$Method,$ContentType,$Body,$InFile) {
       if (!$Method) { return @() }
@@ -89,9 +116,15 @@ Describe 'Independent beta releases' {
       @{name=$Name;state='uploaded';digest="sha256:$Digest"}
     }
     $BadDigest = $false
+    Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) -VerifyOnly 6>$null
+    $Calls.Count | Should Be 0
+    (Test-Path "$Dist/colibry-catalog.json") | Should Be $false
+    (Test-Path "$Dist/Colibry-Watch-wear-arm64-v8a.apk") | Should Be $false
+    $Key = [Security.Cryptography.RSA]::Create(2048)
+    $Pub = $Key.ExportParameters($false)
     Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) 6>$null
     $Calls[0] | Should Be 'draft'
-    $Calls.Count | Should Be 24
+    $Calls.Count | Should Be 26
     $Calls[-2] | Should Be 'colibry-catalog.json'
     $Calls[-1] | Should Be 'publish'
     $Key = [Security.Cryptography.RSA]::Create()
@@ -99,7 +132,14 @@ Describe 'Independent beta releases' {
     $Catalog = Read-ColibryCatalog (Get-Content "$Dist/colibry-catalog.json" -Raw | ConvertFrom-Json) $Key 'beta-1'
     $Key.Dispose()
     $Catalog.apps.Count | Should Be 20
-    $Catalog.apps[14].wearCompanion.target | Should Be 'wear'
+    $Catalog.apps[-1].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
+    $Catalog.apps[-1].versionName | Should Be $Versions['Agent'].Name
+    $Catalog.apps[14].asset | Should Be 'Colibry-Watch-arm64-v8a.apk'
+    $Catalog.wearApps.Count | Should Be 3
+    $Catalog.wearApps[0].asset | Should Be 'Colibry-Watch-wear-armeabi-v7a.apk'
+    $Catalog.wearApps[1].asset | Should Be 'Colibry-Files-WearOS-armeabi-v7a.apk'
+    $Catalog.wearApps[2].asset | Should Be 'Colibry-Center-WearOS-armeabi-v7a.apk'
+    ($Catalog.wearApps.abi -join ',') | Should Be 'armeabi-v7a,armeabi-v7a,armeabi-v7a'
     $Catalog.apps[11].asset | Should Be 'Colibry-Password-Manager-arm64-v8a.apk'
     $Calls.Clear()
     $Key = [Security.Cryptography.RSA]::Create(2048)
@@ -114,12 +154,17 @@ Describe 'Independent beta releases' {
 
 Describe 'Registry-driven app selection' {
   It 'includes every app without changing existing numeric selections' {
-    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 20
+    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 22
     @(Resolve-ZenithApps -Apps $Apps -Selection '20')[0].Name | Should Be 'Center'
     @(Resolve-ZenithApps -Apps $Apps -Selection '13')[0].Name | Should Be 'Desktop'
     @(Resolve-ZenithApps -Apps $Apps -Selection 'Weather,Island').Count | Should Be 2
-    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 20
-    foreach ($Name in @('Audio', 'Converter', 'Messages', '21')) {
+    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 22
+    @(Resolve-ZenithApps -Apps $Apps -Selection '21')[0].Name | Should Be 'Center-WearOS'
+    $Agent = @(Resolve-ZenithApps -Apps $Apps -Selection '22')[0]
+    $Agent.Name | Should Be 'Agent'
+    @(Get-ColibryApks $Agent @('armeabi-v7a','arm64-v8a','x86_64')).Count | Should Be 1
+    (Get-ColibryApks $Agent).Name | Should Be 'Colibry-Agent-arm64-v8a.apk'
+    foreach ($Name in @('Audio', 'Converter', 'Messages', '23')) {
       $Rejected = $false
       try { $null = Resolve-ZenithApps -Apps $Apps -Selection $Name -ErrorAction Stop }
       catch { $Rejected = $true }

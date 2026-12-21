@@ -67,6 +67,7 @@ class ZenithBrowserApp extends StatelessWidget {
             title: 'Browser',
             debugShowCheckedModeBanner: false,
             navigatorKey: InAppBackHandler.rootNavigatorKey,
+            navigatorObservers: [browserPageObserver],
             theme: GlassTheme.darkTheme,
             home: const AnimatedGradientBg(child: BrowserScreen()),
           );

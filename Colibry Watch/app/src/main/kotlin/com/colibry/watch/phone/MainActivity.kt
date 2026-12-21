@@ -43,6 +43,7 @@ private fun ColibryWatchRoot() {
     val context = LocalContext.current
     val preferences = remember { AppPreferences(context) }
     var suite by remember { mutableStateOf(SuiteTheme.byId(preferences.themeId)) }
+    var faceThemes by remember { mutableStateOf(WatchFaceId.all.associateWith(preferences::faceTheme)) }
     var autoPush by remember { mutableStateOf(preferences.autoPush) }
     var livePreviews by remember { mutableStateOf(preferences.livePreviews) }
     var reduceMotion by remember { mutableStateOf(preferences.reduceMotion) }
@@ -64,15 +65,17 @@ private fun ColibryWatchRoot() {
     val phoneBattery = rememberPhoneBattery()
     val previewBattery = status?.battery?.takeIf { it >= 0 } ?: phoneBattery
 
+    fun themeFor(face: WatchFaceId) = faceThemes[face]
+        ?: status?.takeIf { it.face == face }?.theme ?: preferences.defaultFaceTheme
+
     fun push(face: WatchFaceId) {
         val target = device ?: return
-        controller.push(WatchConfig(face, suite, System.currentTimeMillis()), target)
+        controller.push(WatchConfig(face, themeFor(face), System.currentTimeMillis()), target)
     }
 
     fun selectTheme(theme: SuiteTheme) {
         suite = theme
         preferences.themeId = theme.id
-        if (autoPush) push(status?.face ?: WatchFaceId.TETRIS)
     }
 
     fun chooseFace(face: WatchFaceId) {
@@ -86,13 +89,14 @@ private fun ColibryWatchRoot() {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 HomeScreen(
                     suite = suite,
+                    themeFor = ::themeFor,
                     device = device,
                     deviceCount = devices.size,
                     status = status,
                     pushing = pushing,
                     note = note,
                     filter = filter,
-                    livePreviews = livePreviews,
+                    livePreviews = livePreviews && openFace == null && !showSettings && !showTheme,
                     reduceMotion = reduceMotion,
                     batteryPercent = previewBattery,
                     onFilter = { filter = it },
@@ -105,42 +109,43 @@ private fun ColibryWatchRoot() {
                 )
             }
         }
-    }
-
-    openFace?.let { face ->
-        FaceSheet(
-            face = face,
-            suite = suite,
-            device = device,
-            status = status,
-            batteryPercent = previewBattery,
-            pushing = pushing,
-            livePreviews = livePreviews,
-            reduceMotion = reduceMotion,
-            onDismiss = { openFace = null },
-            onSend = { push(face) },
-            onSave = { controller.saveFaceApk(face) },
-            onTheme = ::selectTheme,
-        )
-    }
-    if (showTheme) {
-        ThemeSheet(
-            suite = suite,
-            onSelect = ::selectTheme,
-            onDismiss = { showTheme = false },
-        )
-    }
-    if (showSettings) {
-        SettingsSheet(
-            suite = suite,
-            autoPush = autoPush,
-            livePreviews = livePreviews,
-            reduceMotion = reduceMotion,
-            onAutoPush = { autoPush = it; preferences.autoPush = it },
-            onLivePreviews = { livePreviews = it; preferences.livePreviews = it },
-            onReduceMotion = { reduceMotion = it; preferences.reduceMotion = it },
-            onDismiss = { showSettings = false },
-        )
+        openFace?.let { face ->
+            FaceSheet(
+                face = face,
+                suite = themeFor(face),
+                device = device,
+                status = status,
+                note = note,
+                batteryPercent = previewBattery,
+                pushing = pushing,
+                livePreviews = livePreviews,
+                reduceMotion = reduceMotion,
+                onDismiss = { openFace = null },
+                onSend = { push(face) },
+                onSave = { controller.saveFaceApk(WatchConfig(face, themeFor(face))) },
+                onTheme = { theme ->
+                    preferences.setFaceTheme(face, theme)
+                    faceThemes = faceThemes + (face to theme)
+                    controller.dismissNote()
+                    if (autoPush) push(face)
+                },
+            )
+        }
+        if (showTheme) {
+            ThemeSheet(suite = suite, onSelect = ::selectTheme, onDismiss = { showTheme = false })
+        }
+        if (showSettings) {
+            SettingsSheet(
+                suite = suite,
+                autoPush = autoPush,
+                livePreviews = livePreviews,
+                reduceMotion = reduceMotion,
+                onAutoPush = { autoPush = it; preferences.autoPush = it },
+                onLivePreviews = { livePreviews = it; preferences.livePreviews = it },
+                onReduceMotion = { reduceMotion = it; preferences.reduceMotion = it },
+                onDismiss = { showSettings = false },
+            )
+        }
     }
 }
 

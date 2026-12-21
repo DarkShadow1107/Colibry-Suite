@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'screens/call_screen.dart';
 import 'screens/call_end_screen.dart';
@@ -23,6 +24,7 @@ class _CallOverlayState extends State<CallOverlay> {
   late String _number;
   late String _name;
   late bool _isIncoming;
+  Uint8List? _photo;
   bool _callEnded = false;
   Duration _callDuration = Duration.zero;
   CallOverlayPhase _phase = CallOverlayPhase.callScreen;
@@ -34,6 +36,7 @@ class _CallOverlayState extends State<CallOverlay> {
     _number = widget.data.number;
     _name = widget.data.name;
     _isIncoming = widget.data.isIncoming;
+    _photo = widget.data.contactPhoto;
     _callDuration = widget.data.initialDuration ?? Duration.zero;
 
     _callStateSub = callService.onCallStateChanged.listen(_onNativeCallState);
@@ -51,16 +54,22 @@ class _CallOverlayState extends State<CallOverlay> {
     final next = widget.data;
     if (next.number == _number &&
         next.name == _name &&
-        next.isIncoming == _isIncoming) {
+        next.isIncoming == _isIncoming &&
+        identical(next.contactPhoto, _photo)) {
       return;
     }
+    final differentCall =
+        next.number != _number || next.isIncoming != _isIncoming;
     setState(() {
       _number = next.number;
       _name = next.name;
       _isIncoming = next.isIncoming;
-      _callEnded = false;
-      _callDuration = next.initialDuration ?? Duration.zero;
-      _phase = CallOverlayPhase.callScreen;
+      _photo = next.contactPhoto;
+      if (differentCall) {
+        _callEnded = false;
+        _callDuration = next.initialDuration ?? Duration.zero;
+        _phase = CallOverlayPhase.callScreen;
+      }
     });
   }
 
@@ -169,6 +178,7 @@ class _CallOverlayState extends State<CallOverlay> {
     return CallScreen(
       name: _name,
       number: _number,
+      contactPhoto: _photo,
       isIncoming: _isIncoming,
       onCallEnded: _onCallEnded,
     );

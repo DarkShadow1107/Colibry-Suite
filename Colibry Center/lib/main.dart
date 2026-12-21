@@ -83,6 +83,7 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
   final search = TextEditingController();
   String? failure;
   bool checking = false;
+  bool canceling = false;
   SuiteApp? active;
   int received = 0;
   String phase = '';
@@ -96,7 +97,14 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     bridge.setMethodCallHandler((call) async {
       if (!mounted) return;
-      if (call.method == 'progress') setState(() => received = call.arguments);
+      if (call.method == 'progress' &&
+          active != null &&
+          !canceling &&
+          phase == 'Downloading' &&
+          call.arguments is int) {
+        final bytes = (call.arguments as int).clamp(0, active!.size);
+        if (bytes > received) setState(() => received = bytes);
+      }
       if (call.method == 'updates') showUpdates();
     });
     guard(start);
@@ -130,10 +138,11 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
 
   Future<void> start() async {
     await reload();
+    if (!mounted) return;
     if (await bridge.invokeMethod<bool>('updatesTab') == true && mounted) {
       showUpdates();
     }
-    if (daily) {
+    if (mounted && daily) {
       await bridge.invokeMethod<void>('notifications');
       if (state['checked'] == 0) await refresh();
     }
@@ -166,26 +175,35 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
       checking = true;
       failure = null;
     });
-    await guard(() => bridge.invokeMethod<void>('refresh'));
-    await guard(reload);
-    if (mounted) setState(() => checking = false);
+    try {
+      await guard(() => bridge.invokeMethod<void>('refresh'));
+      if (mounted) await guard(reload);
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
   }
 
   Future<void> command(String method, [Map<String, Object?>? args]) =>
       guard(() => bridge.invokeMethod<void>(method, args));
 
   Future<void> change(String method, [bool? value]) async {
+    if (method == 'clear' && busy) return;
     await command(method, {'value': value});
     if (method == 'daily' && value == true) await command('notifications');
     await guard(reload);
   }
 
   Future<void> process(List<SuiteApp> items, {bool install = true}) async {
-    if (busy) return;
-    setState(() => failure = null);
+    if (!mounted || busy || items.isEmpty) return;
+    setState(() {
+      failure = null;
+      canceling = false;
+    });
+    bool synced = false;
     try {
       for (final (index, app) in items.indexed) {
-        if (!mounted) return;
+        if (!mounted || canceling) return;
+        synced = false;
         setState(() {
           queue = items.length > 1 ? '${index + 1}/${items.length} · ' : '';
           active = app;
@@ -194,7 +212,7 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
         });
         final args = {'id': app.id, 'code': app.code};
         if (!app.ready) await bridge.invokeMethod<void>('download', args);
-        if (!mounted || !install) break;
+        if (!mounted || !install || canceling) break;
         setState(() => phase = 'Waiting for Android');
         if (await bridge.invokeMethod<bool>('permission') != true) {
           throw PlatformException(
@@ -202,10 +220,14 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
             message: 'Allow installs from Center, then tap Install.',
           );
         }
+        if (!mounted) return;
         await bridge.invokeMethod<bool>('install', args);
+        if (!mounted) return;
         await reload();
-        if ((apps.firstWhere((a) => a.id == app.id).data['code'] as int) <
-            app.code) {
+        if (!mounted) return;
+        synced = true;
+        final current = apps.where((a) => a.id == app.id).firstOrNull;
+        if ((current?.data['code'] as int? ?? 0) < app.code) {
           throw PlatformException(
             code: 'install',
             message: 'Installation did not finish. Tap Install to retry.',
@@ -213,9 +235,11 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
         }
       }
     } on PlatformException catch (e) {
-      if (mounted) setState(() => failure = '${active?.name}: ${e.message}');
+      if (mounted && !canceling) {
+        setState(() => failure = '${active?.name}: ${e.message}');
+      }
     } finally {
-      await guard(reload);
+      if (mounted && !synced) await guard(reload);
       if (mounted) setState(() => active = null);
     }
   }
@@ -261,10 +285,6 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
                     style: Theme.of(sheet).textTheme.titleMedium,
                   ),
                   SelectableText('${data['notes']}'),
-                  if (data['companion'] != null)
-                    Text(
-                      '\nOn your watch, install ${data['companion']} from this GitHub release.',
-                    ),
                 ],
                 if (data['blocked'] != null) Text('\n${data['blocked']}'),
                 if (app.available)
@@ -398,6 +418,7 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
         ),
         ListTile(
           title: const Text('Clear downloads'),
+          subtitle: const Text('Installed APKs are removed automatically'),
           leading: const Icon(Icons.delete_outline),
           onTap: busy ? null : () => change('clear'),
         ),
@@ -471,7 +492,13 @@ class _LibraryState extends State<Library> with WidgetsBindingObserver {
                   trailing: phase == 'Downloading'
                       ? IconButton(
                           tooltip: 'Cancel download',
-                          onPressed: () => command('cancel'),
+                          onPressed: () {
+                            setState(() {
+                              canceling = true;
+                              phase = 'Canceling';
+                            });
+                            command('cancel');
+                          },
                           icon: const Icon(Icons.close),
                         )
                       : null,

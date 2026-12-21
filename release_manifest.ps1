@@ -114,6 +114,7 @@ $Entries = [System.Collections.Generic.List[object]]::new()
 $PackageNames = @{}
 $MinimumSdks = @{}
 
+$ExpectedEntryCount = 0
 foreach ($App in $Apps) {
   $AppPath = Join-Path $Root ([string]$App.Dir)
   $VersionParts = Get-ColibryRelease $AppPath
@@ -121,6 +122,8 @@ foreach ($App in $Apps) {
   $AppKey = [string]$App.Num
 
   foreach ($Abi in $ExpectedAbis) {
+    if ($App.SupportedAbis -and $Abi -notin $App.SupportedAbis) { continue }
+    $ExpectedEntryCount++
     $ExpectedFileName = "Colibry-$($App.Name)-$Abi.apk"
     $ArtifactPath = Join-Path $DistPath $ExpectedFileName
 
@@ -189,7 +192,6 @@ foreach ($App in $Apps) {
   }
 }
 
-$ExpectedEntryCount = $Apps.Count * $ExpectedAbis.Count
 if ($Failures.Count -gt 0 -or $Entries.Count -ne $ExpectedEntryCount) {
   Write-Error -ErrorAction Continue "Release manifest audit failed for $($Failures.Count) artifact(s)."
   foreach ($Failure in $Failures) {

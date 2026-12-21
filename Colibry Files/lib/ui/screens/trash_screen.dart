@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/storage_path.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -306,10 +307,6 @@ class _TrashScreenState extends State<TrashScreen> {
           .replaceFirst(RegExp(r'^/+'), '');
       return rest.isEmpty ? 'Private app storage' : 'Private app storage/$rest';
     }
-    if (normalized == '/storage/emulated/0') return 'Internal storage';
-    if (normalized.startsWith('/storage/emulated/0/')) {
-      return 'Internal storage/${normalized.substring('/storage/emulated/0/'.length)}';
-    }
-    return path;
+    return storageLabel(normalized);
   }
 }

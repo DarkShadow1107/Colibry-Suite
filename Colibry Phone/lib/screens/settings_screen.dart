@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'dart:math' as math;
 import 'dart:io';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
 import 'speed_dial_screen.dart';
 import 'blocked_numbers_screen.dart';
 import 'help_feedback_screen.dart';
@@ -22,7 +23,9 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
+  static const _dialer = MethodChannel('com.colibry.phone/dialer');
   bool _swipeEnabled = true;
   bool _hapticEnabled = true;
   bool _showCallerId = true;
@@ -31,9 +34,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _quietRingOnPickup = false;
   bool _pocketMode = false;
   bool _flipForSpeaker = false;
-  bool _dndOverrideFavorites = false;
-  bool _dndOverrideRepeated = false;
+  Map<String, dynamic> _dnd = const {};
   bool _notificationsEnabled = false;
+  bool? _fullScreenAllowed;
+  bool _persistentBanner = false;
   String _defaultApp = 'Phone';
 
   @override
@@ -42,17 +46,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _quietRingOnPickup = settingsService.getQuietRingOnPickup();
     _pocketMode = settingsService.getPocketMode();
     _flipForSpeaker = settingsService.getFlipForSpeaker();
-    _dndOverrideFavorites = settingsService.getDndOverrideFavorites();
-    _dndOverrideRepeated = settingsService.getDndOverrideRepeated();
+    WidgetsBinding.instance.addObserver(this);
     _checkNotificationPermission();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkNotificationPermission();
   }
 
   Future<void> _checkNotificationPermission() async {
     final granted = await Permission.notification.isGranted;
+    final overlay = Platform.isAndroid && await Permission.systemAlertWindow.isGranted;
+    Map<String, dynamic>? dnd;
+    bool? fullScreen;
+    if (Platform.isAndroid) {
+      try {
+        fullScreen = await _dialer.invokeMethod<bool>('canUseFullScreenIntent');
+        dnd = await _dialer.invokeMapMethod<String, dynamic>(
+          'getDndCallSettings',
+        );
+      } on PlatformException catch (e) {
+        debugPrint('Unable to read Android call alert settings: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _notificationsEnabled = granted;
+      _persistentBanner = overlay;
+      _fullScreenAllowed = fullScreen;
+      _dnd = dnd ?? const {};
+    });
+  }
+
+  Future<void> _openDndSettings([String action = 'openDndCallSettings']) async {
+    try {
+      if (await _dialer.invokeMethod<bool>(action) == true) return;
+    } on PlatformException catch (e) {
+      debugPrint('Unable to open Android call exceptions: $e');
+    }
     if (mounted) {
-      setState(() => _notificationsEnabled = granted);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Open Android Settings → Do Not Disturb → Calls.'),
+        ),
+      );
     }
   }
+
+  String get _allowedCallers => switch (_dnd['callers']) {
+    'favorites' => 'Favorites only',
+    'contacts' => 'All contacts, including favorites',
+    'everyone' => 'Everyone',
+    'none' => 'No callers',
+    _ => 'Choose who can call in Android settings',
+  };
+
+  String get _repeatCallers => switch (_dnd['repeated']) {
+    true => 'On · A second call within 15 minutes can ring',
+    false => 'Off · Tap to allow a second call within 15 minutes',
+    _ => 'Allow a second call within 15 minutes in Android settings',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +164,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             context,
             icon: Icons.volume_mute_outlined,
             title: 'Quiet ring on pickup',
-            subtitle: 'Lower ringtone volume after answering',
+            subtitle: 'Soften this ring when you lift a resting phone',
             trailing: Switch(
               value: _quietRingOnPickup,
               onChanged: (v) async {
@@ -117,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             context,
             icon: Icons.local_mall_outlined,
             title: 'Pocket mode',
-            subtitle: 'Increase ringtone when in pocket or bag',
+            subtitle: 'Boost this ring while covered, on supported devices',
             trailing: Switch(
               value: _pocketMode,
               onChanged: (v) async {
@@ -231,6 +291,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _buildTile(
             context,
             icon: Icons.volume_up_outlined,
+            title: 'Ring volume',
+            subtitle: 'Adjust the ring volume in Android sound settings',
+            onTap: () async {
+              final opened = await _dialer.invokeMethod<bool>('openSoundSettings');
+              if (opened != true && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Open Android Settings → Sound to adjust ring volume.')),
+                );
+              }
+            },
+          ),
+          _buildTile(
+            context,
+            icon: Icons.volume_up_outlined,
             title: 'Dial pad tones',
             trailing: Switch(value: true, onChanged: (v) {}),
           ),
@@ -271,34 +345,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
             context,
             icon: Icons.layers_outlined,
             title: 'Display over other apps',
-            subtitle: 'Required for incoming call UI',
+            subtitle: _persistentBanner
+                ? 'On · Persistent banner with Automatic or Heads-up alerts'
+                : 'Allow a persistent call banner over maps and other apps',
             onTap: () async {
               if (await Permission.systemAlertWindow.isGranted) {
-                if (context.mounted)
+                if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(content: Text('Permission already granted')),
                   );
+                }
               } else {
                 await Permission.systemAlertWindow.request();
-              }
-            },
-          ),
-          _buildTile(
-            context,
-            icon: Icons.settings_applications_outlined,
-            title: 'Modify system settings',
-            subtitle: 'Required for system ringtone control',
-            onTap: () async {
-              try {
-                const platform = MethodChannel(
-                  'com.colibry.phone/dialer',
-                );
-                await platform.invokeMethod('requestWriteSettings');
-              } catch (e) {
-                debugPrint(
-                  'SettingsScreen: Error requesting WRITE_SETTINGS: $e',
-                );
-                await openAppSettings();
               }
             },
           ),
@@ -341,57 +399,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
               }
             },
           ),
-          _buildTile(
-            context,
-            icon: Icons.do_not_disturb_on_outlined,
-            title: 'Do Not Disturb exception',
-            subtitle: 'Allow this app to interrupt DND',
-            onTap: () async {
-              try {
-                const platform = MethodChannel(
-                  'com.colibry.phone/dialer',
-                );
-                await platform.invokeMethod('openDndPolicySettings');
-              } catch (e) {
-                debugPrint(
-                  'SettingsScreen: Error opening DND policy settings: $e',
-                );
-                await openAppSettings();
-              }
-            },
-          ),
-          _buildTile(
-            context,
-            icon: Icons.star_outline,
-            title: 'Favorite contacts bypass DND',
-            subtitle: 'Ring starred contacts during Do Not Disturb',
-            trailing: Switch(
-              value: _dndOverrideFavorites,
-              onChanged: (value) async {
-                await settingsService.setDndOverrideFavorites(value);
-                if (mounted) setState(() => _dndOverrideFavorites = value);
-              },
+          if (Platform.isAndroid) ...[
+            _buildTile(
+              context,
+              icon: Icons.star_outline,
+              title: 'Calls allowed during Do Not Disturb',
+              subtitle: _allowedCallers,
+              onTap: _openDndSettings,
             ),
-          ),
-          _buildTile(
-            context,
-            icon: Icons.repeat,
-            title: 'Repeated callers bypass DND',
-            subtitle: 'Allow a second call within 15 minutes',
-            trailing: Switch(
-              value: _dndOverrideRepeated,
-              onChanged: (value) async {
-                await settingsService.setDndOverrideRepeated(value);
-                if (mounted) setState(() => _dndOverrideRepeated = value);
-              },
+            _buildTile(
+              context,
+              icon: Icons.repeat,
+              title: 'Repeat callers during Do Not Disturb',
+              subtitle: _repeatCallers,
+              onTap: _openDndSettings,
             ),
-          ),
+            if (_dnd['needsAccess'] == true)
+              _buildTile(
+                context,
+                icon: Icons.do_not_disturb_on_outlined,
+                title: 'Do Not Disturb access',
+                subtitle: 'Allow Phone to read your Android call exceptions',
+                onTap: () => _openDndSettings('openDndPolicySettings'),
+              ),
+            if (_dnd['restricted'] == true)
+              _buildTile(
+                context,
+                icon: Icons.do_not_disturb_on_outlined,
+                title: 'Calls silenced by Android',
+                subtitle: 'Alarms only and Total silence block call exceptions',
+                onTap: _openDndSettings,
+              ),
+            if (_dnd['muted'] == true)
+              _buildTile(
+                context,
+                icon: Icons.volume_off_outlined,
+                title: 'Do Not Disturb call sound is off',
+                subtitle: 'Enable sound for calls allowed by Android',
+                onTap: () => _openDndSettings('openDndChannelSettings'),
+              ),
+          ],
           _buildTile(
             context,
             icon: Icons.notifications_active_outlined,
             title: 'Call alert style',
             subtitle: _notificationStyleLabel,
             onTap: _showNotificationStylePicker,
+          ),
+          _buildTile(
+            context,
+            icon: Icons.fullscreen,
+            title: 'Full-screen call alerts',
+            subtitle: _fullScreenAllowed == false
+                ? 'Off · Tap to allow calls to wake the lock screen'
+                : 'Wake the screen for incoming calls',
+            onTap: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              try {
+                const platform = MethodChannel('com.colibry.phone/dialer');
+                final allowed =
+                    await platform.invokeMethod<bool>(
+                      'canUseFullScreenIntent',
+                    ) ??
+                    true;
+                if (!allowed) {
+                  await platform.invokeMethod('requestFullScreenIntent');
+                } else {
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text('Full-screen call alerts are allowed'),
+                    ),
+                  );
+                }
+              } catch (e) {
+                debugPrint(
+                  'SettingsScreen: Error opening full-screen intent settings: $e',
+                );
+              }
+            },
           ),
         ]),
 
@@ -488,7 +573,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             context,
             icon: Icons.info_outline,
             title: 'App version',
-            subtitle: '0.95 Beta',
+            subtitle: '0.96.3 Beta',
           ),
           _buildTile(
             context,
@@ -1091,7 +1176,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     title: Text(entry.value),
                     subtitle: Text(
                       entry.key == 'heads_up'
-                          ? 'Keep the current app visible when possible'
+                          ? 'Keep a banner over other apps with overlay access'
                           : entry.key == 'full_screen'
                           ? 'Open Phone immediately for every call'
                           : 'Full screen when locked, heads-up while unlocked',
@@ -1468,158 +1553,201 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  bool _hasValidCustomBg() {
+    final path = themeService.customCallBgPath;
+    return path != null && path.isNotEmpty && File(path).existsSync();
+  }
+
   void _showCallBgPicker() {
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
       builder:
-          (ctx) => ClipRRect(
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            child: BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-              child: Container(
-                padding: const EdgeInsets.only(bottom: 20),
-                color: ctx.colors.surface,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: 12),
-                    Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: ctx.colors.divider,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    const Text(
-                      'Call Background',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 18,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Choose animation or your own image/video',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: ctx.colors.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 280,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: CallBgStyle.values.length,
-                        itemBuilder: (context, index) {
-                          final style = CallBgStyle.values[index];
-                          final isSelected = themeService.callBgStyle == style;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 12),
-                            child: GestureDetector(
-                              onTap: () async {
-                                if (style == CallBgStyle.custom) {
-                                  await _pickCustomCallBg();
-                                  return;
-                                }
-                                await themeService.setCallBgStyle(style);
-                                if (themeService.customCallBgPath != null) {
-                                  await themeService.setCustomCallBgPath(null);
-                                }
-                                setState(() {});
-                              },
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 160,
-                                    height: 200,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                        color:
-                                            isSelected
-                                                ? ctx.colors.accent
-                                                : ctx.colors.divider,
-                                        width: isSelected ? 3 : 1,
-                                      ),
-                                      boxShadow:
-                                          isSelected
-                                              ? [
-                                                BoxShadow(
-                                                  color: ctx.colors.accent
-                                                      .withAlpha(40),
-                                                  blurRadius: 12,
-                                                  spreadRadius: 2,
-                                                ),
-                                              ]
-                                              : null,
-                                    ),
-                                    clipBehavior: Clip.antiAlias,
-                                    child:
-                                        style == CallBgStyle.custom
-                                            ? _buildCustomPreview(ctx)
-                                            : _CallBgPreview(
-                                              style: style,
-                                              accent: ctx.colors.accent,
-                                            ),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (isSelected) ...[
-                                        Icon(
-                                          Icons.check_circle,
-                                          color: ctx.colors.accent,
-                                          size: 16,
-                                        ),
-                                        const SizedBox(width: 4),
-                                      ],
-                                      Text(
-                                        style.label,
-                                        style: TextStyle(
-                                          fontWeight:
-                                              isSelected
-                                                  ? FontWeight.bold
-                                                  : FontWeight.normal,
-                                          fontSize: 13,
-                                          color: ctx.colors.textPrimary,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+          (sheetCtx) => ListenableBuilder(
+            listenable: themeService,
+            builder:
+                (ctx, _) => ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(28),
+                  ),
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                    child: Container(
+                      padding: const EdgeInsets.only(bottom: 20),
+                      color: ctx.colors.surface,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const SizedBox(height: 12),
+                          Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: ctx.colors.divider,
+                              borderRadius: BorderRadius.circular(2),
                             ),
-                          );
-                        },
+                          ),
+                          const SizedBox(height: 20),
+                          const Text(
+                            'Call Background',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 18,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Choose animation or your own image',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: ctx.colors.textSecondary,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            height: 280,
+                            child: ListView.builder(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              itemCount: CallBgStyle.values.length,
+                              itemBuilder: (context, index) {
+                                final style = CallBgStyle.values[index];
+                                final isSelected =
+                                    themeService.callBgStyle == style;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: GestureDetector(
+                                    onTap: () async {
+                                      if (style == CallBgStyle.custom) {
+                                        if (_hasValidCustomBg()) {
+                                          await themeService.setCallBgStyle(
+                                            CallBgStyle.custom,
+                                          );
+                                        } else {
+                                          await _pickCustomCallBg();
+                                        }
+                                      } else {
+                                        await themeService.setCallBgStyle(
+                                          style,
+                                        );
+                                      }
+                                      if (mounted) setState(() {});
+                                    },
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 160,
+                                          height: 200,
+                                          decoration: BoxDecoration(
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
+                                            border: Border.all(
+                                              color:
+                                                  isSelected
+                                                      ? ctx.colors.accent
+                                                      : ctx.colors.divider,
+                                              width: isSelected ? 3 : 1,
+                                            ),
+                                            boxShadow:
+                                                isSelected
+                                                    ? [
+                                                      BoxShadow(
+                                                        color: ctx.colors.accent
+                                                            .withAlpha(40),
+                                                        blurRadius: 12,
+                                                        spreadRadius: 2,
+                                                      ),
+                                                    ]
+                                                    : null,
+                                          ),
+                                          clipBehavior: Clip.antiAlias,
+                                          child:
+                                              style == CallBgStyle.custom
+                                                  ? _buildCustomPreview(ctx)
+                                                  : _CallBgPreview(
+                                                    style: style,
+                                                    accent: ctx.colors.accent,
+                                                  ),
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            if (isSelected) ...[
+                                              Icon(
+                                                Icons.check_circle,
+                                                color: ctx.colors.accent,
+                                                size: 16,
+                                              ),
+                                              const SizedBox(width: 4),
+                                            ],
+                                            Text(
+                                              style.label,
+                                              style: TextStyle(
+                                                fontWeight:
+                                                    isSelected
+                                                        ? FontWeight.bold
+                                                        : FontWeight.normal,
+                                                fontSize: 13,
+                                                color: ctx.colors.textPrimary,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: _pickCustomCallBg,
+                            icon: const Icon(
+                              Icons.add_photo_alternate_outlined,
+                            ),
+                            label: Text(
+                              _hasValidCustomBg()
+                                  ? 'Change custom image'
+                                  : 'Choose custom image',
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          FilledButton(
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('Done'),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => Navigator.pop(ctx),
-                      child: const Text('Done'),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
+                  ),
                 ),
-              ),
-            ),
           ),
     );
   }
 
   Widget _buildCustomPreview(BuildContext ctx) {
     final path = themeService.customCallBgPath;
-    if (path != null && File(path).existsSync()) {
-      return Image.file(File(path), fit: BoxFit.cover);
+    if (path != null && path.isNotEmpty && File(path).existsSync()) {
+      return Image.file(
+        File(path),
+        key: ValueKey(path),
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, __, ___) => _customPreviewPlaceholder(ctx),
+      );
     }
+    return _customPreviewPlaceholder(ctx);
+  }
+
+  Widget _customPreviewPlaceholder(BuildContext ctx) {
     return Container(
       color: ctx.colors.surfaceAlt,
       child: Center(
@@ -1632,13 +1760,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  String _imageExtension(String path) {
+    final lower = path.toLowerCase();
+    for (final ext in ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp']) {
+      if (lower.endsWith(ext)) return ext;
+    }
+    return '.jpg';
+  }
+
   Future<void> _pickCustomCallBg() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-    if (picked != null) {
-      await themeService.setCustomCallBgPath(picked.path);
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 2160,
+        maxHeight: 2160,
+        imageQuality: 92,
+      );
+      if (picked == null) return;
+      final dir = await getApplicationDocumentsDirectory();
+      final dest = File(
+        '${dir.path}${Platform.pathSeparator}call_bg_${DateTime.now().millisecondsSinceEpoch}${_imageExtension(picked.path)}',
+      );
+      await File(picked.path).copy(dest.path);
+      final oldPath = themeService.customCallBgPath;
+      await themeService.setCustomCallBgPath(dest.path);
       await themeService.setCallBgStyle(CallBgStyle.custom);
-      setState(() {});
+      if (oldPath != null && oldPath.isNotEmpty && oldPath != dest.path) {
+        try {
+          final old = File(oldPath);
+          if (await old.exists()) await old.delete();
+        } catch (_) {}
+      }
+      if (mounted) setState(() {});
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not save the selected background'),
+        ),
+      );
     }
   }
 }

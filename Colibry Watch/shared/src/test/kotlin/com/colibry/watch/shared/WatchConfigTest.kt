@@ -33,10 +33,11 @@ class WatchConfigTest {
 
 class WatchFaceCatalogTest {
     @Test
-    fun catalogueHasTenDistinctFaces() {
-        assertEquals(10, WatchFaceId.all.size)
-        assertEquals(10, WatchFaceId.all.map { it.key }.toSet().size)
-        assertEquals(10, WatchFaceId.all.map { it.title }.toSet().size)
+    fun allFaceAndThemePackagesAreDistinct() {
+        assertEquals(26, WatchFaceId.all.size)
+        assertEquals(26, WatchFaceId.all.map { it.title }.toSet().size)
+        val keys = WatchFaceId.all.flatMap { face -> SuiteTheme.all.map { WatchConfig(face, it).assetKey } }
+        assertEquals(130, keys.toSet().size)
     }
 
     @Test

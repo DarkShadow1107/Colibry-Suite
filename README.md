@@ -4,7 +4,7 @@ A collection of Android applications built with Flutter and native Kotlin, unite
 
 Colibry Suite reimagines everyday mobile utilities with a cohesive visual identity inspired by Apple's Liquid Glass, Windows 11 Acrylic, and cyberpunk aesthetics.
 
-The suite contains **20 apps**. [Colibry Center](Colibry%20Center/) manages installations, updates and launches, including its own updates. It supports manual and automatic daily checks, with Android confirmation for each installation.
+The suite contains **22 apps**. [Colibry Center](Colibry%20Center/) manages phone and tablet apps. [Center WearOS](Colibry%20Center%20WearOS/) manages watch apps. Both support self-updates, daily checks and automatic APK cleanup after installation.
 
 **Install:** Once the first beta is published, download `Colibry-Center-arm64-v8a.apk` from [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) on an ARM64 Android phone or tablet (Android 8 or later). Newer partial releases may only contain apps that changed. Use the most recent release containing Center. Watch-only APKs belong on a Wear OS device.
 
@@ -16,13 +16,15 @@ The suite contains **20 apps**. [Colibry Center](Colibry%20Center/) manages inst
 
 | App | Description | Folder |
 |-----|-------------|--------|
+| **Colibry Agent** | Offline Chat, Work and Live with separately downloaded Liquid AI models (Android 12+, ARM64) | [Colibry Agent](Colibry%20Agent/) |
 | **Colibry Calculator** | Standard, scientific, converter, and history modes | `Colibry Calculator/` |
 | **Colibry Calendar** | Day/week/month views with events and recurrence | `Colibry Calendar/` |
 | **Colibry Center** | Install, open and update Colibry apps from signed beta catalogs | `Colibry Center/` |
+| **Colibry Center WearOS** | Install, open and update verified watch apps | `Colibry Center WearOS/` |
 | **Colibry Browser** | Gecko-based browser with a Safari-style start page | `Colibry Browser/` |
 | **Colibry Clock** | World clock, alarms, stopwatch, and timer | `Colibry Clock/` |
 | **Colibry Files** | File manager with browsing, search, storage analysis, trash and network locations | `Colibry Files/` |
-| **Colibry Files WearOS** | Wear OS file manager with APK install, FTP server and FTP client | `Colibry Files WearOS/` |
+| **Colibry Files WearOS** | Browse FTP servers, install APKs and manage watch files | `Colibry Files WearOS/` |
 | **Colibry Game Center** | Offline arcade hub with 11 games, including all Phone games | `Colibry Game Center/` |
 | **Colibry Gallery** | Photo/video gallery with albums, timeline, editing | `Colibry Gallery/` |
 | **Colibry Health** | Fitness, heart rate, sleep, nutrition, body, cycle and mindfulness tracking | `Colibry Health/` |
@@ -96,7 +98,7 @@ flutter pub get
 flutter build apk
 ```
 
-`./build_all.ps1` **publishes a public ARM64 beta** after a successful signed full or selected build. Use `-LocalOnly` for local builds or `-ValidateOnly` to preview without building. Contributors without production keys can use `./build_all.ps1 -Selection 20 -LocalOnly -AllowDebugSigning` for diagnostics. See [`RELEASE.md`](./RELEASE.md).
+`./build_all.ps1` **publishes a public beta** (ARM64 phones, ARMv7 watches) after a successful signed full or selected build. Use `-LocalOnly` for local builds or `-ValidateOnly` to preview without building. Contributors without production keys can use `./build_all.ps1 -Selection 20 -LocalOnly -AllowDebugSigning` for diagnostics. See [`RELEASE.md`](./RELEASE.md).
 
 ### Running
 

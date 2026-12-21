@@ -196,7 +196,7 @@ class _AlbumScreenState extends State<AlbumScreen> {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 4, 24, 12),
       child: Text(
-        'v0.95 Beta',
+        'v0.96 Beta',
         style: GlassTextStyles.bodySmall.copyWith(
           fontSize: 9,
           color: GlassColors.textMuted,

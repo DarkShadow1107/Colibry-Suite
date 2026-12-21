@@ -1,11 +1,10 @@
+import com.colibry.gradle.StageWatchFaceAssets
 import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
 }
-
-val watchFaceAssets = layout.buildDirectory.dir("generated/watchfaceAssets")
 
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -22,8 +21,8 @@ android {
         applicationId = "com.colibry.watch"
         minSdk = 26
         targetSdk = 36
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 95
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.95.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 101
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.96.1"
     }
     signingConfigs {
         create("release") {
@@ -65,28 +64,22 @@ android {
         compose = true
         buildConfig = true
     }
-    sourceSets.getByName("main").assets.directories.add(watchFaceAssets.get().asFile.absolutePath)
 }
 
-val syncWatchFaceAssets by tasks.registering(Sync::class) {
-    dependsOn(":watchface:generateTokens")
-    from(rootProject.layout.projectDirectory.dir("watchface/build/outputs/apk")) {
-        include("**/*.apk")
-        eachFile {
-            relativePath = org.gradle.api.file.RelativePath(true, name)
-        }
-        rename { name ->
-            val base = name.removeSuffix(".apk")
-            val face = base.split('-').firstOrNull { it != "watchface" && it != "release" } ?: base
-            "$face.apk"
-        }
+// Only the phone needs the catalog. A Wear-only build never stages face packages.
+androidComponents.onVariants { variant ->
+    val stage = tasks.register<StageWatchFaceAssets>(variant.computeTaskName("stage", "WatchFaceAssets")) {
+        dependsOn(":watchface:generateTokens")
+        // dist/watchfaces shares dist/ with the Wear companion copy; keep the
+        // task order explicit for Gradle's overlapping-output validation.
+        mustRunAfter(":wear:copyWearRelease")
+        filesToStage.from(
+            rootProject.fileTree("dist/watchfaces") { include("*.apk") },
+            rootProject.fileTree("watchface/src/main/res/drawable-nodpi") { include("*_hand.png") },
+            rootProject.layout.projectDirectory.file("watchface/build/generated/watchface-tokens/tokens.json"),
+        )
     }
-    from(rootProject.layout.projectDirectory.file("watchface/build/generated/watchface-tokens/tokens.json"))
-    into(watchFaceAssets.map { it.dir("watchfaces") })
-}
-
-tasks.named("preBuild") {
-    dependsOn(syncWatchFaceAssets)
+    checkNotNull(variant.sources.assets).addGeneratedSourceDirectory(stage, StageWatchFaceAssets::outputDirectory)
 }
 
 dependencies {

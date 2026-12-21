@@ -26,6 +26,9 @@ abstract class GenerateWatchFaceTokens : DefaultTask() {
     @get:Input
     abstract val marketplacePackage: Property<String>
 
+    @get:Input
+    abstract val expectedCount: Property<Int>
+
     @get:OutputFile
     abstract val outputFile: RegularFileProperty
 
@@ -37,8 +40,8 @@ abstract class GenerateWatchFaceTokens : DefaultTask() {
             .filter { file -> file.isFile && file.extension == "apk" }
             .sortedBy { it.name }
             .toList()
-        if (apks.isEmpty()) {
-            throw GradleException("No watch face APKs found in ${apkDirectory.get().asFile}")
+        if (apks.size != expectedCount.get()) {
+            throw GradleException("Expected ${expectedCount.get()} watch faces, found ${apks.size}")
         }
         val entries = apks.map { apk ->
             val result = validator.validate(apk, marketplacePackage.get())
@@ -54,11 +57,7 @@ abstract class GenerateWatchFaceTokens : DefaultTask() {
             if (token.isEmpty()) {
                 throw GradleException("No validation token generated for ${apk.name}")
             }
-            val face = apk.nameWithoutExtension
-                .split('-')
-                .firstOrNull { it != "watchface" && it != "release" }
-                ?: apk.nameWithoutExtension
-            "\"$face\": \"$token\""
+            "\"${apk.nameWithoutExtension}\": \"$token\""
         }
         val output = outputFile.get().asFile
         output.parentFile.mkdirs()

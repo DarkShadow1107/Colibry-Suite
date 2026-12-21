@@ -177,7 +177,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       child: Text(
-                        '0.95 BETA',
+                        '0.96 BETA',
                         style: GlassTextStyles.labelSmall.copyWith(
                           color: theme.secondary,
                           fontSize: 7,
@@ -1353,7 +1353,7 @@ class _AppVersionFooter extends StatelessWidget {
           Container(width: 14, height: 1, color: GlassColors.glassBorder),
           const SizedBox(width: 10),
           Text(
-            'Notes  \u00B7  v0.95 Beta',
+            'Notes  \u00B7  v0.96 Beta',
             style: GlassTextStyles.labelSmall.copyWith(
               color: GlassColors.textMuted,
               fontSize: 10,

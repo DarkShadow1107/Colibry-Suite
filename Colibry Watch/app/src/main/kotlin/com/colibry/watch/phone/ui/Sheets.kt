@@ -3,6 +3,8 @@ package com.colibry.watch.phone.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +31,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,8 +41,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.colibry.watch.phone.data.WatchDevice
+import com.colibry.watch.phone.BuildConfig
 import com.colibry.watch.phone.data.WatchStatus
 import com.colibry.watch.shared.SuiteTheme
+import com.colibry.watch.shared.FaceCategory
 import com.colibry.watch.shared.WatchFaceId
 
 private val sheetShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
@@ -50,6 +56,7 @@ fun FaceSheet(
     suite: SuiteTheme,
     device: WatchDevice?,
     status: WatchStatus?,
+    note: String?,
     batteryPercent: Int,
     pushing: Boolean,
     livePreviews: Boolean,
@@ -61,16 +68,18 @@ fun FaceSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val ready = device?.hasApp == true
+    val ambient = remember(face) { mutableStateOf(false) }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(suite.backgroundCard),
+        containerColor = Color(LocalSuiteTheme.current.backgroundCard),
         contentColor = Color.White,
         shape = sheetShape,
         dragHandle = { SheetGrabber() },
     ) {
         Column(
             Modifier
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 30.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -82,7 +91,12 @@ fun FaceSheet(
                 modifier = Modifier.size(224.dp),
                 live = livePreviews,
                 reduceMotion = reduceMotion,
+                ambient = ambient.value,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CapsuleChip("Active", selected = !ambient.value) { ambient.value = false }
+                CapsuleChip("Always on", selected = ambient.value) { ambient.value = true }
+            }
             Spacer(Modifier.height(18.dp))
             Text(face.title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
@@ -92,13 +106,21 @@ fun FaceSheet(
                 color = Color.White.copy(alpha = 0.55f),
                 textAlign = TextAlign.Center,
             )
-            Spacer(Modifier.height(12.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CapsuleChip(face.category.label, selected = true) {}
-                CapsuleChip(if (face.animated) "Animated" else "Static", selected = false) {}
+            if (face.category == FaceCategory.DATA) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Sample readings. Your watch supplies live data when available." +
+                        if (face.hasVo2Slot) " In the watch face editor, choose a VO₂ max complication from a compatible health app." else "",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color.White.copy(alpha = 0.78f),
+                    textAlign = TextAlign.Center,
+                )
             }
+            Spacer(Modifier.height(12.dp))
+            if (ambient.value) Text("Dim clock and date only. Motion stops when the display sleeps.",
+                style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
             Spacer(Modifier.height(22.dp))
-            SectionLabel("Suite theme", Modifier.fillMaxWidth())
+            SectionLabel("Face theme · ${suite.name}", Modifier.fillMaxWidth())
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.fillMaxWidth(),
@@ -118,10 +140,10 @@ fun FaceSheet(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                if (status?.face == face) "This face is already on your watch." else
+                note ?: if (status?.face == face && status.theme == suite) "This style is installed." else
                     "On watch: ${status?.face?.title ?: "nothing yet"}",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.40f),
+                color = Color.White.copy(alpha = 0.78f),
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(4.dp))
@@ -165,7 +187,7 @@ private fun ThemeDot(theme: SuiteTheme, selected: Boolean, modifier: Modifier = 
         Text(
             theme.name.substringBefore(' '),
             style = MaterialTheme.typography.labelSmall,
-            color = Color.White.copy(alpha = if (selected) 0.9f else 0.45f),
+            color = Color.White.copy(alpha = if (selected) 1f else 0.70f),
         )
     }
 }
@@ -189,7 +211,8 @@ fun ThemeSheet(
         Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 32.dp)) {
             SectionLabel("Appearance")
             Spacer(Modifier.height(8.dp))
-            Text("Suite themes", style = MaterialTheme.typography.headlineMedium)
+            Text("App theme", style = MaterialTheme.typography.headlineMedium)
+            Text("Each watch face keeps its own colors.", style = MaterialTheme.typography.bodyMedium)
             Spacer(Modifier.height(16.dp))
             SuiteTheme.all.forEach { theme ->
                 val selected = theme.id == suite.id
@@ -218,7 +241,7 @@ fun ThemeSheet(
                         Text(
                             "dark glass · three accents",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color.White.copy(alpha = 0.42f),
+                            color = Color.White.copy(alpha = 0.70f),
                         )
                     }
                     if (selected) Icon(Icons.Rounded.Check, null, tint = Color(theme.secondary))
@@ -228,7 +251,7 @@ fun ThemeSheet(
             Text(
                 "The watch renders the same theme when you send a face.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.42f),
+                color = Color.White.copy(alpha = 0.70f),
             )
         }
     }
@@ -262,7 +285,7 @@ fun SettingsSheet(
             Spacer(Modifier.height(18.dp))
             SettingRow(
                 title = "Auto-send after choosing",
-                detail = "Push a face as soon as you tap it.",
+                detail = "Send a face when you open it or choose its colors.",
                 checked = autoPush,
                 accent = suite,
                 onChange = onAutoPush,
@@ -284,13 +307,13 @@ fun SettingsSheet(
             Spacer(Modifier.height(14.dp))
             HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
             Spacer(Modifier.height(18.dp))
-            Text("COLIBRY WATCH · 1.0.0", style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.40f))
+            Text("COLIBRY WATCH · ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.70f))
             Spacer(Modifier.height(6.dp))
             Text(
                 "Phone companion and Wear OS watch face. Install the wear APK on the watch, open it once, then send faces from here.",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.45f),
+                color = Color.White.copy(alpha = 0.70f),
             )
         }
     }
@@ -315,7 +338,7 @@ private fun SettingRow(
             Text(
                 detail,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.White.copy(alpha = 0.42f),
+                color = Color.White.copy(alpha = 0.70f),
             )
         }
         Spacer(Modifier.width(12.dp))

@@ -45,7 +45,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.colibry.health.data.HealthConnectManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import com.colibry.health.data.HealthRepository
 import com.colibry.health.data.UserProfile
 import com.colibry.health.ui.screens.BodyScreen
@@ -123,21 +127,23 @@ private fun MainShell(
     var tab by remember { mutableStateOf(HealthTab.TODAY) }
     var route by remember { mutableStateOf<HealthRoute?>(null) }
     var refresh by remember { mutableStateOf(0) }
-    val context = LocalContext.current
 
-    // Health Connect is pulled in silently on launch: no import button.
-    LaunchedEffect(Unit) {
-        try {
-            val granted = HealthConnectManager.granted(context)
-            if (granted.isNotEmpty()) {
-                val imported = HealthConnectManager.importRecent(context)
-                if (imported != null && !imported.isEmpty) {
-                    repository.applyHealthConnect(imported)
-                    refresh++
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(lifecycle, repository) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                try {
+                    if ((repository.syncHealthConnect() ?: 0) > 0) {
+                        onProfileChanged(repository.profile())
+                        refresh++
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Retry next time the app resumes or the foreground interval elapses.
                 }
+                delay(300_000L)
             }
-        } catch (_: Exception) {
-            // A missing provider or a revoked permission is not fatal.
         }
     }
 

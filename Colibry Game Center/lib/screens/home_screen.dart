@@ -251,7 +251,7 @@ class _GameCenterHomeState extends State<GameCenterHome>
                   ),
                 ),
                 Text(
-                  'OFFLINE ARCADE  ·  0.95 BETA',
+                  'OFFLINE ARCADE  ·  0.96 BETA',
                   style: GlassTextStyles.labelSmall.copyWith(
                     color: colors.secondary,
                   ),
@@ -451,7 +451,7 @@ class _GameCenterHomeState extends State<GameCenterHome>
                   ),
                 ),
                 Text(
-                  '0.95 BETA',
+                  '0.96 BETA',
                   style: GlassTextStyles.labelSmall.copyWith(
                     color: colors.secondary,
                   ),

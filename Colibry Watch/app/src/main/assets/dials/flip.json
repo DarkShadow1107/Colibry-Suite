@@ -1,0 +1,78 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "hours",
+    "x": 65,
+    "y": 149,
+    "w": 154,
+    "h": 120,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "hours",
+    "x": 142,
+    "y": 209,
+    "size": 94,
+    "color": "#131423",
+    "weight": "bold",
+    "w": 154
+  },
+  {
+    "kind": "image",
+    "name": "minutes",
+    "x": 231,
+    "y": 149,
+    "w": 154,
+    "h": 120,
+    "motion": "flip",
+    "speed": 0
+  },
+  {
+    "kind": "minutes",
+    "x": 308,
+    "y": 209,
+    "size": 94,
+    "color": "#131423",
+    "weight": "bold",
+    "w": 154
+  },
+  {
+    "kind": "image",
+    "name": "seams",
+    "x": 65,
+    "y": 208,
+    "w": 320,
+    "h": 3,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "battery",
+    "x": 225,
+    "y": 124,
+    "size": 19,
+    "color": "#ccd0dd",
+    "weight": "normal",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 313,
+    "size": 22,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 204
+  }
+]

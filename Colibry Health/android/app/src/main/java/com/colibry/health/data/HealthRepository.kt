@@ -5,6 +5,9 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
+import androidx.health.connect.client.records.SleepSessionRecord
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -89,13 +92,19 @@ class HealthRepository private constructor(private val context: Context) {
 
     // ---------------------------------------------------------------- steps
 
+    @Synchronized
     private fun saveStepsSync(
         day: String,
         count: Int,
         distanceM: Double,
         calories: Int,
         activeMinutes: Int,
+        fromConnect: Boolean = false,
     ) {
+        val previous = query("SELECT count FROM steps WHERE day = ?", arrayOf(day)) {
+            it.getInt(0)
+        }.firstOrNull()
+        if (previous != null && (previous > count || (previous == count && !fromConnect))) return
         val values = ContentValues().apply {
             put("day", day)
             put("count", count)
@@ -421,14 +430,15 @@ class HealthRepository private constructor(private val context: Context) {
         val profile = profile()
         val sensorSteps = StepTracker.read(context)
         val today = Format.dayKey()
-        val recorded = query("SELECT count FROM steps WHERE day = ?", arrayOf(today)) {
-            it.getInt(0)
-        }.firstOrNull() ?: 0
+        val record = query("SELECT count, distance_m, calories FROM steps WHERE day = ?", arrayOf(today)) {
+            Triple(it.getInt(0), it.getDouble(1), it.getInt(2))
+        }.firstOrNull()
+        val recorded = record?.first ?: 0
         // Health Connect may have seen more steps (a watch) than this phone:
         // keep the larger number instead of adding both and double counting.
         val steps = maxOf(sensorSteps, recorded)
         val weight = profile.weightKg
-        saveStepsSync(
+        if (sensorSteps > recorded) saveStepsSync(
             today, steps, estimateDistance(steps),
             estimateCalories(steps, weight), (steps / 110).coerceAtLeast(0),
         )
@@ -441,8 +451,8 @@ class HealthRepository private constructor(private val context: Context) {
         DashboardData(
             steps = steps,
             stepGoal = profile.stepGoal,
-            distanceKm = estimateDistance(steps) / 1000.0,
-            activeCalories = estimateCalories(steps, weight),
+            distanceKm = (record?.takeIf { it.first == steps }?.second ?: estimateDistance(steps)) / 1000.0,
+            activeCalories = record?.takeIf { it.first == steps }?.third ?: estimateCalories(steps, weight),
             activeMinutes = (steps / 110).coerceAtLeast(0),
             heartRate = heartRate,
             restingHeartRate = resting,
@@ -479,23 +489,34 @@ class HealthRepository private constructor(private val context: Context) {
 
     fun lastHealthConnectSync(): Long = prefs.getLong("health_connect_synced_at", 0L)
 
+    private val syncLock = Mutex()
+
+    suspend fun syncHealthConnect(force: Boolean = false): Int? = syncLock.withLock {
+        if (!force && System.currentTimeMillis() - lastHealthConnectSync() in 0L until 300_000L) {
+            return@withLock null
+        }
+        val imported = HealthConnectManager.importRecent(context) ?: return@withLock null
+        if (imported.isEmpty) return@withLock 0
+        applyHealthConnect(imported)
+    }
+
     /**
      * Merges records read from Health Connect. Repeated syncs are safe:
      * heart rate and sleep are de-duplicated by their timestamps, weight only
      * when it changed, and steps are never summed with the phone's counter.
      * Returns how many new records were stored.
      */
-    suspend fun applyHealthConnect(
+    private suspend fun applyHealthConnect(
         imported: HealthConnectManager.Imported,
     ): Int = withContext(Dispatchers.IO) {
         var added = 0
-        for ((at, bpm) in imported.heartRates.take(1000)) {
+        val earliest = imported.heartRates.minOfOrNull { it.first }
+        val known = if (earliest == null) mutableSetOf<Long>() else query(
+            "SELECT at FROM heart_rate WHERE at >= ?", arrayOf(earliest.toString()),
+        ) { it.getLong(0) }.toMutableSet()
+        for ((at, bpm) in imported.heartRates) {
             if (bpm !in 30..250) continue
-            val exists = query(
-                "SELECT 1 FROM heart_rate WHERE at = ? LIMIT 1",
-                arrayOf(at.toString()),
-            ) { true }.isNotEmpty()
-            if (exists) continue
+            if (!known.add(at)) continue
             insert(
                 "heart_rate",
                 ContentValues().apply {
@@ -506,7 +527,9 @@ class HealthRepository private constructor(private val context: Context) {
             )
             added++
         }
-        for ((start, end) in imported.sleepSessions.take(60)) {
+        for (session in imported.sleepSessions) {
+            val start = session.startTime.toEpochMilli()
+            val end = session.endTime.toEpochMilli()
             if (end <= start) continue
             val minutes = ((end - start) / 60_000L).toInt().coerceIn(0, 1440)
             if (minutes < 30) continue
@@ -515,9 +538,13 @@ class HealthRepository private constructor(private val context: Context) {
                 arrayOf(start.toString(), end.toString()),
             ) { true }.isNotEmpty()
             if (exists) continue
-            val deep = (minutes * 0.22f).roundToInt()
-            val rem = (minutes * 0.22f).roundToInt()
-            val awake = (minutes * 0.04f).roundToInt()
+            fun duration(vararg kinds: Int) = (session.stages.sumOf {
+                if (it.stage in kinds) it.endTime.toEpochMilli() - it.startTime.toEpochMilli() else 0L
+            } / 60_000L).toInt().coerceIn(0, minutes)
+            val deep = duration(SleepSessionRecord.STAGE_TYPE_DEEP)
+            val rem = duration(SleepSessionRecord.STAGE_TYPE_REM)
+            val awake = duration(SleepSessionRecord.STAGE_TYPE_AWAKE,
+                SleepSessionRecord.STAGE_TYPE_OUT_OF_BED, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED)
             insert(
                 "sleep",
                 ContentValues().apply {
@@ -533,14 +560,14 @@ class HealthRepository private constructor(private val context: Context) {
         }
         imported.weightKg?.let { weight ->
             if (weight in 20f..400f) {
-                val last = query("SELECT weight FROM body ORDER BY at DESC LIMIT 1") {
-                    it.getFloat(0)
+                val last = query("SELECT at, weight FROM body ORDER BY at DESC LIMIT 1") {
+                    it.getLong(0) to it.getFloat(1)
                 }.firstOrNull()
-                if (last == null || kotlin.math.abs(last - weight) >= 0.1f) {
+                if (last == null || (imported.weightTime > last.first && kotlin.math.abs(last.second - weight) >= 0.1f)) {
                     insert(
                         "body",
                         ContentValues().apply {
-                            put("at", System.currentTimeMillis())
+                            put("at", imported.weightTime)
                             put("weight", weight)
                             put("body_fat", 0f)
                             put("waist", 0f)
@@ -551,22 +578,18 @@ class HealthRepository private constructor(private val context: Context) {
                 }
             }
         }
-        if (imported.steps > 0) {
-            val today = Format.dayKey()
-            val existing = query("SELECT count FROM steps WHERE day = ?", arrayOf(today)) {
-                it.getInt(0)
-            }.firstOrNull() ?: 0
-            val count = maxOf(existing, StepTracker.read(context), imported.steps.toInt())
-            if (count > existing) {
-                val distance = if (imported.distanceM > 0) imported.distanceM else estimateDistance(count)
-                val calories = if (imported.activeCalories > 0) {
-                    imported.activeCalories.roundToInt()
-                } else {
-                    estimateCalories(count, profile().weightKg)
-                }
-                saveStepsSync(today, count, distance, calories, (count / 110).coerceAtLeast(0))
-                added++
-            }
+        for (day in imported.daily) {
+            val count = day.steps
+            if (day.date == Format.dayKey() && StepTracker.read(context) > count) continue
+            val existing = query("SELECT count, distance_m, calories FROM steps WHERE day = ?", arrayOf(day.date)) {
+                Triple(it.getInt(0), it.getDouble(1), it.getInt(2))
+            }.firstOrNull()
+            if (existing != null && existing.first > count) continue
+            val distance = day.meters.takeIf { it > 0 } ?: estimateDistance(count)
+            val calories = day.kcal.takeIf { it > 0 }?.roundToInt() ?: estimateCalories(count, profile().weightKg)
+            if (existing == Triple(count, distance, calories)) continue
+            saveStepsSync(day.date, count, distance, calories, count / 110, fromConnect = true)
+            added++
         }
         prefs.edit()
             .putLong("health_connect_synced_at", System.currentTimeMillis())

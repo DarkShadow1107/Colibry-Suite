@@ -1,0 +1,50 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "image",
+    "name": "rain",
+    "x": 0,
+    "y": -200,
+    "w": 450,
+    "h": 650,
+    "motion": "rain",
+    "speed": 200
+  },
+  {
+    "kind": "image",
+    "name": "panel",
+    "x": 82,
+    "y": 151,
+    "w": 286,
+    "h": 148,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 212,
+    "size": 76,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 380
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 267,
+    "size": 21,
+    "color": "#ffffff",
+    "weight": "normal",
+    "w": 228
+  }
+]

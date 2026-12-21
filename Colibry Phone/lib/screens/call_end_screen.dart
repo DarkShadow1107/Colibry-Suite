@@ -288,14 +288,6 @@ class _CallEndScreenState extends State<CallEndScreen>
                             );
                           }
                         }, colors),
-                        const SizedBox(width: 24),
-                        _btn(
-                          Icons.close,
-                          'Do Nothing',
-                          Colors.grey,
-                          _dismiss,
-                          colors,
-                        ),
                       ],
                     ),
                   ],

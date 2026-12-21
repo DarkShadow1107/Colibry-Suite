@@ -1,0 +1,61 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "day",
+    "x": 326,
+    "y": 225,
+    "size": 22,
+    "color": "#131423",
+    "weight": "bold",
+    "w": 46
+  },
+  {
+    "kind": "battery",
+    "x": 225,
+    "y": 318,
+    "size": 19,
+    "color": "#ccd0dd",
+    "weight": "normal",
+    "w": 380
+  },
+  {
+    "kind": "hand",
+    "name": "hour_hand",
+    "w": 16,
+    "length": 103,
+    "tail": 17
+  },
+  {
+    "kind": "hand",
+    "name": "minute_hand",
+    "w": 10,
+    "length": 161,
+    "tail": 19
+  },
+  {
+    "kind": "hand",
+    "name": "second_hand",
+    "w": 6,
+    "length": 178,
+    "tail": 32
+  },
+  {
+    "kind": "image",
+    "name": "hub",
+    "x": 216,
+    "y": 216,
+    "w": 18,
+    "h": 18,
+    "motion": "",
+    "speed": 0
+  }
+]

@@ -665,11 +665,12 @@ class _SimonPulseGameState extends State<SimonPulseGame>
   @override
   void onGamePaused() {
     _token++;
-    if (_started && !_failed)
+    if (_started && !_failed) {
       setState(() {
         _showing = true;
         _active = -1;
       });
+    }
   }
 
   @override

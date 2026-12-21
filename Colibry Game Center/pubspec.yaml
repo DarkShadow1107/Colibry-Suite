@@ -1,7 +1,7 @@
 name: zenith_game_center
 description: Colibry Game Center — the suite's fast, offline arcade hub.
 publish_to: 'none'
-version: 0.95.0+95
+version: 0.96.0+100
 
 environment:
   sdk: '>=3.7.0 <4.0.0'

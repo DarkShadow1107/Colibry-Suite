@@ -1,6 +1,6 @@
 # Colibry Suite
 
-A collection of 20 Android apps: 15 Flutter apps and five native Android projects (Desktop, Island, Watch, Files WearOS and Health). [Colibry Center](Colibry%20Center/) is app 20. Older phase notes below are historical, not current runtime certification.
+A collection of 22 Android apps: 15 Flutter apps and seven native Android projects. [Colibry Center](Colibry%20Center/) is app 20, [Center WearOS](Colibry%20Center%20WearOS/) is app 21 and [Agent](Colibry%20Agent/) is app 22. Older phase notes below are historical, not current runtime certification.
 
 Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate_icons.ps1 -Check` for launcher-source checks. Build and collection tooling reads `apps.json`; Audio and Converter are deprecated. Preview the canonical icon family in `branding/index.html`.
 
@@ -11,6 +11,10 @@ Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate
 | App | Package | Status | Key Features |
 |-----|---------|--------|-------------|
 | **Center** | `colibry_center` | Beta | Signed catalog, downloads, installation, daily checks and self-update |
+| **Center WearOS** | `com.colibry.center.wear` | New | Watch-only signed catalog, installation, daily checks and self-update |
+| **Agent** | `com.colibry.agent` | 0.73.0 | Local models, reviewed tools, CPU/Adreno comparison, Live, Browser-assisted reading and document editing |
+| **Browser** | `zenith_browser` | 0.97.0 | GeckoView tabs, downloads, tracker protection and an expandable Omni page chat |
+| **Files WearOS** | `com.colibry.files.wear` | Beta | FTP client, APK installation, watch storage and FTP server |
 | **Player** | `zenith_player` | Working | VLC-grade media player, 10-band EQ, gapless, streams, subtitles, ReplayGain |
 | **Weather** | `zenith_weather` | Working | 8 immersive weather scenes, particles, wiper, multi-city, AQI, warnings, map |
 | **Clock** | `zenith_clock` | Working | Alarms (real notifications), world times (DST-correct), timer, stopwatch |
@@ -22,10 +26,10 @@ Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate
 | **Colibry Desktop** | `com.colibry.desktop` | Working | Consent-based screen casting and an independent external-display workspace; optional Linux userland is planned, not yet implemented. |
 | **Island** | `com.colibry.island` | Experimental | Native notification and media overlay; device verification required. |
 | **Calendar** | `zenith_calendar` | Working | table_calendar integration, events |
-| **Phone** | `flutter_phone` | Working | Contacts, call log, older codebase (SDK ^3.7.2), included in build scripts |
+| **Phone** | `flutter_phone` | 0.96.3 | Contacts, call log, Android Telecom dialer and call controls |
 | **Game Center** | zenith_game_center | Beta | 11 offline games, all seven Phone games ported, 0.95 Beta |
 | **Password Manager** | `zenith_password_manager` | Beta | AES-256-GCM local vault, password generator, health center, auto-lock, 0.95 Beta |
-| **Watch** | `com.colibry.watch` | New | Ten animated watch faces (Tetris, flip clock and more), suite themes, phone-to-watch Data Layer sync, Wear OS face |
+| **Watch** | `com.colibry.watch` | 0.96.1 | 26 watch faces, independent app and face themes, static always-on previews and a lightweight Wear OS receiver |
 
 ### Future beta work
 
@@ -111,13 +115,13 @@ Dark, glass, neon. Frosted glass surfaces with saturated accent colors and soft 
 ## Build System
 
 ### `build_all.ps1`
-Select one or more apps (1–20), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes an ARM64 beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
+Select one or more apps (1–22), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes a beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
 
 ### `collect_arm64.ps1`
-Post-build collector. Copies selected apps' verified `arm64-v8a` APKs from local `dist/` to root `dist/` as `Colibry-{Name}-arm64-v8a.apk`. Missing or stale sources fail collection.
+Post-build collector. Copies verified phone (`arm64-v8a`) and watch (`armeabi-v7a`) APKs from local `dist/` to root `dist/`. Missing or stale sources fail collection.
 
 ### Output
-APKs are split per ABI as `arm64-v8a`, `armeabi-v7a`, and `x86_64`; unexpected or stale ABI outputs are rejected. Release builds only.
+Local splits default to `arm64-v8a`, `armeabi-v7a`, and `x86_64`. Agent produces only `arm64-v8a`. Publication selects ARM64 for phones and ARMv7 for Wear OS. Unexpected or stale ABI outputs are rejected.
 
 ---
 
@@ -189,7 +193,7 @@ Zenith/
   system/                       Architecture diagrams
   dist/                         Collected release APKs
   deprecated/Colibry Audio/                 System audio EQ
-  Colibry Browser/               Privacy WebView
+  Colibry Browser/               GeckoView browser with Agent page sharing
   Colibry Calendar/              Calendar with events
   Colibry Calculator/            Multi-mode calculator
   Colibry Clock/                 Alarms + world clock

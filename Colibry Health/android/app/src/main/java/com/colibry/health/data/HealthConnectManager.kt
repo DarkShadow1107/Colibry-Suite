@@ -9,9 +9,12 @@ import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
 import androidx.health.connect.client.records.StepsRecord
-import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.request.AggregateRequest
+import kotlinx.coroutines.CancellationException
+import java.time.ZoneId
 import androidx.health.connect.client.time.TimeRangeFilter
 import java.time.Instant
 import java.time.temporal.ChronoUnit
@@ -33,7 +36,7 @@ object HealthConnectManager {
         HealthPermission.getReadPermission(HeartRateRecord::class),
         HealthPermission.getReadPermission(SleepSessionRecord::class),
         HealthPermission.getReadPermission(WeightRecord::class),
-        HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
+        HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
     )
 
     /** The provider can be in three states, and each needs a different UI. */
@@ -60,6 +63,8 @@ object HealthConnectManager {
 
     suspend fun granted(context: Context): Set<String> = try {
         client(context)?.permissionController?.getGrantedPermissions().orEmpty()
+    } catch (cancelled: CancellationException) {
+        throw cancelled
     } catch (_: Exception) {
         emptySet()
     }
@@ -76,16 +81,17 @@ object HealthConnectManager {
 
     fun settingsIntent(): Intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
 
+    data class Day(val date: String, val steps: Int, val meters: Double, val kcal: Double)
+
     data class Imported(
-        val steps: Long = 0,
-        val distanceM: Double = 0.0,
-        val activeCalories: Double = 0.0,
+        val daily: List<Day> = emptyList(),
         val heartRates: List<Pair<Long, Int>> = emptyList(),
-        val sleepSessions: List<Pair<Long, Long>> = emptyList(),
+        val sleepSessions: List<SleepSessionRecord> = emptyList(),
         val weightKg: Float? = null,
+        val weightTime: Long = 0L,
     ) {
         val isEmpty: Boolean
-            get() = steps == 0L && heartRates.isEmpty() &&
+            get() = daily.isEmpty() && heartRates.isEmpty() &&
                 sleepSessions.isEmpty() && weightKg == null
     }
 
@@ -101,63 +107,80 @@ object HealthConnectManager {
         val end = Instant.now()
         val start = end.minus(days, ChronoUnit.DAYS)
         val range = TimeRangeFilter.between(start, end)
-        var result = Imported()
-        try {
-            if (HealthPermission.getReadPermission(StepsRecord::class) in allowed) {
-                val records = client.readRecords(
-                    ReadRecordsRequest(recordType = StepsRecord::class, timeRangeFilter = range)
-                ).records
-                result = result.copy(steps = records.sumOf { it.count })
+        // Aggregate by local midnight (including DST changes) so Health Connect
+        // can resolve overlapping watch and phone sources. Total calories
+        // include resting energy and cannot be used as active calories.
+        val daily = mutableListOf<Day>()
+        if (HealthPermission.getReadPermission(StepsRecord::class) in allowed) {
+            val zone = ZoneId.systemDefault()
+            val today = end.atZone(zone).toLocalDate()
+            val metrics = buildSet<androidx.health.connect.client.aggregate.AggregateMetric<*>> {
+                add(StepsRecord.COUNT_TOTAL)
+                if (HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class) in allowed) {
+                    add(ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL)
+                }
+                if (HealthPermission.getReadPermission(DistanceRecord::class) in allowed) {
+                    add(DistanceRecord.DISTANCE_TOTAL)
+                }
             }
-        } catch (_: Exception) {
-        }
-        try {
-            if (HealthPermission.getReadPermission(DistanceRecord::class) in allowed) {
-                val meters = client.readRecords(
-                    ReadRecordsRequest(recordType = DistanceRecord::class, timeRangeFilter = range)
-                ).records.sumOf { it.distance.inMeters }
-                result = result.copy(distanceM = meters)
+            for (offset in 0L until days) {
+                val date = today.minusDays(offset)
+                val from = date.atStartOfDay(zone).toInstant()
+                val until = minOf(end, date.plusDays(1).atStartOfDay(zone).toInstant())
+                if (from >= until) continue
+                try {
+                    val totals = client.aggregate(AggregateRequest(metrics, TimeRangeFilter.between(from, until)))
+                    val count = totals[StepsRecord.COUNT_TOTAL] ?: continue
+                    if (count in 1L..Int.MAX_VALUE.toLong()) {
+                        daily += Day(
+                            date.toString(), count.toInt(),
+                            totals[DistanceRecord.DISTANCE_TOTAL]?.inMeters ?: 0.0,
+                            totals[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories ?: 0.0,
+                        )
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    break
+                }
             }
-        } catch (_: Exception) {
         }
-        try {
-            if (HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class) in allowed) {
-                val kcal = client.readRecords(
-                    ReadRecordsRequest(recordType = TotalCaloriesBurnedRecord::class, timeRangeFilter = range)
-                ).records.sumOf { it.energy.inKilocalories }
-                result = result.copy(activeCalories = kcal)
-            }
-        } catch (_: Exception) {
-        }
+        var result = Imported(daily = daily)
         try {
             if (HealthPermission.getReadPermission(HeartRateRecord::class) in allowed) {
                 val samples = client.readRecords(
-                    ReadRecordsRequest(recordType = HeartRateRecord::class, timeRangeFilter = range)
-                ).records.flatMap { record ->
-                    record.samples.map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }
-                }
+                    ReadRecordsRequest(recordType = HeartRateRecord::class, timeRangeFilter = range, ascendingOrder = false)
+                ).records.asSequence().flatMap { record ->
+                    record.samples.asReversed().asSequence().map { it.time.toEpochMilli() to it.beatsPerMinute.toInt() }
+                }.take(1000).toList()
                 result = result.copy(heartRates = samples)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
         }
         try {
             if (HealthPermission.getReadPermission(SleepSessionRecord::class) in allowed) {
                 val sessions = client.readRecords(
-                    ReadRecordsRequest(recordType = SleepSessionRecord::class, timeRangeFilter = range)
-                ).records.map {
-                    it.startTime.toEpochMilli() to it.endTime.toEpochMilli()
-                }
+                    ReadRecordsRequest(recordType = SleepSessionRecord::class, timeRangeFilter = range, ascendingOrder = false, pageSize = 60)
+                ).records
                 result = result.copy(sleepSessions = sessions)
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
         }
         try {
             if (HealthPermission.getReadPermission(WeightRecord::class) in allowed) {
                 val weight = client.readRecords(
-                    ReadRecordsRequest(recordType = WeightRecord::class, timeRangeFilter = range)
-                ).records.lastOrNull()?.weight?.inKilograms?.toFloat()
-                result = result.copy(weightKg = weight)
+                    ReadRecordsRequest(recordType = WeightRecord::class, timeRangeFilter = range, ascendingOrder = false, pageSize = 1)
+                ).records.firstOrNull()
+                if (weight != null) result = result.copy(
+                    weightKg = weight.weight.inKilograms.toFloat(), weightTime = weight.time.toEpochMilli(),
+                )
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
         } catch (_: Exception) {
         }
         return result

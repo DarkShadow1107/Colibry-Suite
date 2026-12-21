@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../models/note.dart';
+import '../models/note_query.dart';
 import '../services/notes_service.dart';
 import '../services/reminder_service.dart';
 import '../services/settings_service.dart';
@@ -136,15 +137,7 @@ class NotesProvider extends ChangeNotifier {
     }
 
     if (_searchQuery.isNotEmpty) {
-      final q = _searchQuery.toLowerCase();
-      notes = notes
-          .where(
-            (n) =>
-                n.title.toLowerCase().contains(q) ||
-                n.content.toLowerCase().contains(q) ||
-                n.labels.any((l) => l.toLowerCase().contains(q)),
-          )
-          .toList();
+      notes = notes.where(NoteQuery(_searchQuery).matches).toList();
     }
 
     notes.sort((a, b) {
@@ -342,8 +335,8 @@ class NotesProvider extends ChangeNotifier {
     if (index != -1) {
       _allNotes[index].isTrashed = true;
       _allNotes[index].deletedAt = DateTime.now();
+      await _notesService.saveNote(_allNotes[index]);
       await ReminderService.cancel(id);
-      await _notesService.saveNotes(_allNotes);
       resetPagination();
       notifyListeners();
     }
@@ -355,7 +348,7 @@ class NotesProvider extends ChangeNotifier {
     if (index != -1) {
       _allNotes[index].isTrashed = false;
       _allNotes[index].deletedAt = null;
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       if (_allNotes[index].reminderAt != null) {
         await ReminderService.schedule(_allNotes[index]);
       }
@@ -378,7 +371,7 @@ class NotesProvider extends ChangeNotifier {
     final index = _allNotes.indexWhere((n) => n.id == id);
     if (index != -1) {
       _allNotes[index].isPinned = !_allNotes[index].isPinned;
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       notifyListeners();
     }
   }
@@ -388,12 +381,12 @@ class NotesProvider extends ChangeNotifier {
     final index = _allNotes.indexWhere((n) => n.id == id);
     if (index != -1) {
       _allNotes[index].isArchived = !_allNotes[index].isArchived;
+      await _notesService.saveNote(_allNotes[index]);
       if (_allNotes[index].isArchived) {
         await ReminderService.cancel(id);
       } else if (_allNotes[index].reminderAt != null) {
         await ReminderService.schedule(_allNotes[index]);
       }
-      await _notesService.saveNotes(_allNotes);
       resetPagination();
       notifyListeners();
     }
@@ -410,7 +403,7 @@ class NotesProvider extends ChangeNotifier {
         _allNotes[index].checklistItems[itemIndex].isDone =
             !_allNotes[index].checklistItems[itemIndex].isDone;
         _allNotes[index].updatedAt = DateTime.now();
-        await _notesService.saveNotes(_allNotes);
+        await _notesService.saveNote(_allNotes[index]);
         notifyListeners();
       }
     }
@@ -422,7 +415,7 @@ class NotesProvider extends ChangeNotifier {
     if (index != -1) {
       _allNotes[index].checklistItems.removeWhere((i) => i.id == itemId);
       _allNotes[index].updatedAt = DateTime.now();
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       notifyListeners();
     }
   }
@@ -436,7 +429,7 @@ class NotesProvider extends ChangeNotifier {
       if (_allNotes[index].checklistItems.length >= 1000) return;
       _allNotes[index].checklistItems.add(ChecklistItem(text: trimmed));
       _allNotes[index].updatedAt = DateTime.now();
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       notifyListeners();
     }
   }
@@ -448,7 +441,7 @@ class NotesProvider extends ChangeNotifier {
       final original = _allNotes[index];
       final copy = original.duplicate();
       _allNotes.add(copy);
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(copy);
       resetPagination();
       notifyListeners();
     }
@@ -487,7 +480,7 @@ class NotesProvider extends ChangeNotifier {
     if (index != -1) {
       _allNotes[index].labels = labels;
       _allNotes[index].updatedAt = DateTime.now();
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       var changed = false;
       for (final l in labels) {
         if (l.isNotEmpty && !_labels.contains(l)) {
@@ -524,7 +517,7 @@ class NotesProvider extends ChangeNotifier {
     if (index != -1) {
       _allNotes[index].attachments.removeWhere((a) => a.id == attachmentId);
       _allNotes[index].updatedAt = DateTime.now();
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       notifyListeners();
     }
   }
@@ -541,7 +534,7 @@ class NotesProvider extends ChangeNotifier {
       _allNotes[index].recurring = recurring;
       _allNotes[index].reminderFired = false;
       _allNotes[index].updatedAt = DateTime.now();
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       if (when != null) {
         await ReminderService.schedule(_allNotes[index]);
       } else {
@@ -556,7 +549,7 @@ class NotesProvider extends ChangeNotifier {
     final index = _allNotes.indexWhere((n) => n.id == noteId);
     if (index != -1) {
       _allNotes[index].wordGoal = goal;
-      await _notesService.saveNotes(_allNotes);
+      await _notesService.saveNote(_allNotes[index]);
       notifyListeners();
     }
   }
@@ -622,11 +615,8 @@ class NotesProvider extends ChangeNotifier {
 
   Future<void> bulkPin() async {
     _invalidateFilteredCache();
-    for (final id in _selectedNotes) {
-      final index = _allNotes.indexWhere((n) => n.id == id);
-      if (index != -1) {
-        _allNotes[index].isPinned = true;
-      }
+    for (final note in _allNotes) {
+      if (_selectedNotes.contains(note.id)) note.isPinned = true;
     }
     _selectedNotes.clear();
     await _notesService.saveNotes(_allNotes);
@@ -635,33 +625,35 @@ class NotesProvider extends ChangeNotifier {
 
   Future<void> bulkArchive() async {
     _invalidateFilteredCache();
-    for (final id in _selectedNotes) {
-      final index = _allNotes.indexWhere((n) => n.id == id);
-      if (index != -1) {
-        _allNotes[index].isArchived = true;
-        await ReminderService.cancel(id);
-      }
+    final ids = _selectedNotes.toSet();
+    for (final note in _allNotes) {
+      if (ids.contains(note.id)) note.isArchived = true;
     }
     _selectedNotes.clear();
     await _notesService.saveNotes(_allNotes);
     resetPagination();
     notifyListeners();
+    for (final id in ids) {
+      await ReminderService.cancel(id);
+    }
   }
 
   Future<void> bulkDelete() async {
     _invalidateFilteredCache();
-    for (final id in _selectedNotes) {
-      final index = _allNotes.indexWhere((n) => n.id == id);
-      if (index != -1) {
-        _allNotes[index].isTrashed = true;
-        _allNotes[index].deletedAt = DateTime.now();
-        await ReminderService.cancel(id);
-      }
+    final ids = _selectedNotes.toSet();
+    final now = DateTime.now();
+    for (final note in _allNotes) {
+      if (!ids.contains(note.id)) continue;
+      note.isTrashed = true;
+      note.deletedAt = now;
     }
     _selectedNotes.clear();
     await _notesService.saveNotes(_allNotes);
     resetPagination();
     notifyListeners();
+    for (final id in ids) {
+      await ReminderService.cancel(id);
+    }
   }
 
   void searchNotes(String query) {

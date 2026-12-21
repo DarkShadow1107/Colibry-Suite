@@ -1,0 +1,48 @@
+[
+  {
+    "kind": "image",
+    "name": "dial",
+    "x": 0,
+    "y": 0,
+    "w": 450,
+    "h": 450,
+    "motion": "",
+    "speed": 0
+  },
+  {
+    "kind": "time",
+    "x": 225,
+    "y": 150,
+    "size": 88,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 380
+  },
+  {
+    "kind": "heart",
+    "x": 143,
+    "y": 269,
+    "size": 34,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 128
+  },
+  {
+    "kind": "steps",
+    "x": 307,
+    "y": 269,
+    "size": 34,
+    "color": "#ffffff",
+    "weight": "bold",
+    "w": 128
+  },
+  {
+    "kind": "date",
+    "x": 225,
+    "y": 343,
+    "size": 21,
+    "color": "#ffffff",
+    "weight": "normal",
+    "w": 380
+  }
+]

@@ -1,8 +1,22 @@
 # Colibry Files for Wear OS
 
-A tiny, dependency-free file manager for Wear OS watches. It is built as a
-plain Android app (no Compose, no AppCompat, no third-party file libraries) so
-the APK stays small and the UI stays readable on a round screen.
+Open **Connect to FTP** to browse a server from your watch. Enter the host,
+port (default `21`) and start folder (default `/`), or paste an address such
+as `192.168.1.20:21/Download` into Server. A port or folder supplied in the
+address takes priority. Leave the username blank for anonymous access.
+Use **Forget server** to remove the saved address and username.
+Files remembers the address and username, not the password. Use trusted Wi-Fi:
+plain FTP does not encrypt credentials or files.
+
+Select **APKs only** to keep folders and APK files visible, or **Show all files**
+to clear the filter. Tap an APK to review its server, name and size. Choose
+**Install** to hand a temporary copy to the system
+installer, or **Save to downloads** to keep it. Neither requires all-files
+access. **Watch storage** opens the local browser.
+
+The FTP browser prefers machine-readable `MLSD` directory listings and falls
+back to `LIST` on older servers. **Reconnect** lets you correct the server
+address or sign in again after a connection error.
 
 ## Features
 
@@ -45,11 +59,11 @@ It produces the usual per-ABI artifacts for `armeabi-v7a`, `arm64-v8a` and
 ## Install
 
 ```powershell
-adb -s <watch-serial> install -r "dist\Colibry-Files-WearOS-arm64-v8a.apk"
+adb -s <watch-serial> install -r "dist\Colibry-Files-WearOS-armeabi-v7a.apk"
 ```
 
-On first launch, allow **All files access** for the app. If the Wear OS
-settings page does not expose it, grant it over adb:
+To browse shared watch storage, tap **Watch storage → Limited access** and
+allow **All files access**. If the Wear OS settings page does not expose it:
 
 ```powershell
 adb shell appops set com.colibry.files.wear MANAGE_EXTERNAL_STORAGE allow
@@ -62,7 +76,7 @@ the app opens the exact settings page when you tap an APK.
 
 ### Server (receive files on the watch)
 
-Open the **⋯** menu and choose **Start FTP server**. The dialog shows the
+In **Watch storage**, open the **⋯** menu and choose **Start FTP server**. The dialog shows the
 address (`ftp://<watch-ip>:2121`), a per-session user (`colibry`) and a random
 four-digit password. Connect from any FTP client on the phone or computer,
 then upload files into the folder that was open when you started the server.
@@ -74,13 +88,13 @@ then upload files into the folder that was open when you started the server.
 
 ### Client (reach a host by URL)
 
-Open the **⋯** menu and choose **Network location**. Enter a URL such as:
+Choose **Connect to FTP** on the home screen. A full URL also works:
 
 ```
 ftp://user:password@192.168.1.20:21/Download
 ```
 
-Folders open as lists; downloading an APK offers to install it immediately.
-While connected, a local file's long-press menu also offers **Upload to
+Use **FTP home** to switch to local files without disconnecting.
+While connected, a local file's long-press menu offers **Upload to
 server**, which stores it in the remote folder you are browsing. Anonymous
 servers work too: `ftp://host/`. Only plain FTP is supported (no SFTP).

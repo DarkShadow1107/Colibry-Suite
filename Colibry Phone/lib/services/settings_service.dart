@@ -17,8 +17,6 @@ class SettingsService {
   static const String _themeKey = 'theme_mode';
   static const String _permissionsRequestedKey = 'permissions_requested';
   static const String _notificationPromptShownKey = 'notification_prompt_shown';
-  static const String _dndFavoritesKey = 'dnd_override_favorites';
-  static const String _dndRepeatedKey = 'dnd_override_repeated';
   static const String _quietRingOnPickupKey = 'quiet_ring_on_pickup';
   static const String _pocketModeKey = 'pocket_mode';
   static const String _flipForSpeakerKey = 'flip_for_speaker';
@@ -127,26 +125,6 @@ class SettingsService {
   Future<void> setNotificationPromptShown(bool shown) async {
     await _ensureInitialized();
     await _prefs?.setBool(_notificationPromptShownKey, shown);
-  }
-
-  // DND override for favorites
-  bool getDndOverrideFavorites() {
-    return _prefs?.getBool(_dndFavoritesKey) ?? false;
-  }
-
-  Future<void> setDndOverrideFavorites(bool value) async {
-    await _ensureInitialized();
-    await _prefs?.setBool(_dndFavoritesKey, value);
-  }
-
-  // DND override for repeated calls
-  bool getDndOverrideRepeated() {
-    return _prefs?.getBool(_dndRepeatedKey) ?? false;
-  }
-
-  Future<void> setDndOverrideRepeated(bool value) async {
-    await _ensureInitialized();
-    await _prefs?.setBool(_dndRepeatedKey, value);
   }
 
   bool getQuietRingOnPickup() {

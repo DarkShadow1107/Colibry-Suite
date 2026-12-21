@@ -3,14 +3,10 @@ package com.colibry.files.wear
 import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
-import android.app.PendingIntent
 import android.content.ActivityNotFoundException
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.SharedPreferences
-import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.graphics.Canvas
 import android.graphics.Color
@@ -24,17 +20,27 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.Settings
 import android.text.Editable
+import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
+import android.widget.ArrayAdapter
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import com.colibry.wear.InstallReceiver
+import com.colibry.wear.WatchPage
+import com.colibry.wear.watchBack
 import java.io.File
+import java.net.URI
+import java.util.concurrent.Executors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -73,37 +79,27 @@ class MainActivity : Activity() {
     private var ftpServer: FtpServer? = null
     @Volatile
     private var ftpClient: FtpClient? = null
-    private var networkUrl = "ftp://"
+    private var networkUrl = ""
     private var networkLabel = ""
     private var remotePath = "/"
+    private enum class Screen { HOME, CONNECT, REMOTE, APK, LOCAL, TRANSFER, ERROR }
+    private var screen = Screen.HOME
+    private lateinit var pages: FrameLayout
+    private val transfers = Executors.newSingleThreadExecutor()
+    @Volatile private var connection = 0
+    private var afterPermission: (() -> Unit)? = null
+    private var remoteEntries = emptyList<RemoteEntry>()
+    private var apksOnly = false
+    private var remotePosition = 0
 
     private var searchQuery = ""
     private var searchResults: List<File> = emptyList()
-    private var searchGeneration = 0
+    private var searching = false
+    @Volatile private var searchGeneration = 0
+    private val searches = Executors.newSingleThreadScheduledExecutor()
+    private var pendingSearch: java.util.concurrent.ScheduledFuture<*>? = null
 
     private val theme: Ui.WatchTheme get() = Ui.WATCH_THEMES[themeIndex]
-
-    private val installReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action != ACTION_INSTALL_RESULT) return
-            when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
-                PackageInstaller.STATUS_SUCCESS -> toast("App installed")
-                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    @Suppress("DEPRECATION")
-                    val confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT) as? Intent
-                    if (confirm != null) {
-                        try {
-                            startActivity(confirm)
-                        } catch (_: Exception) {}
-                    }
-                }
-                else -> toast(
-                    intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-                        ?: "Install failed ($status)",
-                )
-            }
-        }
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,26 +107,24 @@ class MainActivity : Activity() {
         preferences = getSharedPreferences("colibry-files", MODE_PRIVATE)
         themeIndex = preferences.getInt(KEY_THEME, 0).coerceIn(0, Ui.WATCH_THEMES.size - 1)
         favourites.addAll(preferences.getStringSet(KEY_FAVOURITES, emptySet()).orEmpty())
-        networkUrl = preferences.getString(KEY_NETWORK_URL, "ftp://") ?: "ftp://"
+        // Earlier versions stored a full URL, including credentials.
+        val saved = preferences.getString(KEY_NETWORK_URL, "").orEmpty()
+        networkUrl = saved.takeUnless { '@' in it }.orEmpty()
+        if (saved != networkUrl) preferences.edit().remove(KEY_NETWORK_URL).apply()
         readRecents()
         adapter = FileAdapter(this)
         adapter.accent = theme.secondary
-        currentDir = externalRoot()
-        setContentView(buildContent())
-        registerInstallReceiver()
-        applyTheme()
-        if (hasFileAccess()) {
-            navigateTo(externalRoot())
-        } else {
-            limitedMode = true
-            navigateTo(appRoot())
-            showAccessDialog()
-        }
+        limitedMode = !hasFileAccess()
+        currentDir = if (limitedMode) appRoot() else externalRoot()
+        pages = FrameLayout(this)
+        setContentView(pages)
+        watchBack { back() }
+        home()
     }
 
     override fun onResume() {
         super.onResume()
-        if (!::adapter.isInitialized) return
+        if (screen != Screen.LOCAL) return
         if (hasFileAccess() && limitedMode) {
             limitedMode = false
             navigateTo(externalRoot())
@@ -140,16 +134,53 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        searchGeneration++
+        searches.shutdownNow()
         ftpServer?.stop()
         ftpServer = null
         disconnectNetwork(quiet = true)
-        try {
-            unregisterReceiver(installReceiver)
-        } catch (_: Exception) {}
+        transfers.shutdownNow()
         super.onDestroy()
     }
 
     // ------------------------------------------------------------------ view
+
+    private fun show(next: Screen, view: View) {
+        if (screen == Screen.LOCAL && next != Screen.LOCAL) clearSearch()
+        if (screen == Screen.CONNECT && next != Screen.CONNECT) {
+            getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(pages.windowToken, 0)
+        }
+        screen = next
+        pages.removeAllViews()
+        pages.addView(view)
+    }
+
+    private fun home() {
+        show(Screen.HOME, WatchPage(this, "Files", theme.secondary).apply {
+            if (ftpClient != null) {
+                action("Browse FTP\n$networkLabel", true) { showRemoteDirectory(remotePath) }
+                action("Disconnect") { disconnectNetwork(); home() }
+            } else {
+                action("Connect to FTP", true) { showNetworkDialog() }
+                if (networkUrl.isNotEmpty()) label(networkUrl.removePrefix("ftp://"))
+            }
+            action("Downloads") { local(downloads()) }
+            if (hasFileAccess()) action("Private downloads") { local(appRoot()) }
+            action("Watch storage") { local(if (hasFileAccess()) externalRoot() else appRoot()) }
+        })
+    }
+
+    private fun downloads() = if (hasFileAccess()) {
+        File(externalRoot(), Environment.DIRECTORY_DOWNLOADS).apply { mkdirs() }
+    } else appRoot()
+
+    private fun local(folder: File) {
+        if (!::rootLayout.isInitialized) buildContent()
+        limitedMode = !hasFileAccess()
+        show(Screen.LOCAL, rootLayout)
+        navigateTo(folder)
+        applyTheme()
+    }
 
     private fun buildContent(): View {
         val density = resources.displayMetrics.density
@@ -239,6 +270,7 @@ class MainActivity : Activity() {
         gravity = Gravity.CENTER
         setTextColor(Color.WHITE)
         textSize = 18f
+        minHeight = Ui.dp(this@MainActivity, 44)
         setBackgroundResource(R.drawable.row_background)
         isClickable = true
         setOnClickListener { onClick() }
@@ -289,6 +321,7 @@ class MainActivity : Activity() {
         listView.visibility = if (sorted.isEmpty()) View.GONE else View.VISIBLE
         emptyLabel.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
         emptyLabel.text = when {
+            searching -> "Searching…"
             searchQuery.isNotEmpty() -> "No matches"
             viewMode == ViewMode.RECENT -> "Opened files appear here"
             viewMode == ViewMode.FAVOURITES -> "Star files to keep them here"
@@ -373,13 +406,17 @@ class MainActivity : Activity() {
     }
 
     private fun clearSearch() {
+        searching = false
+        pendingSearch?.cancel(false)
         searchQuery = ""
         searchResults = emptyList()
         searchGeneration++
     }
 
     private fun scheduleSearch(raw: String) {
+        pendingSearch?.cancel(false)
         val query = raw.trim()
+        searching = query.isNotEmpty() && viewMode == ViewMode.BROWSE
         searchQuery = query
         searchGeneration++
         if (query.isEmpty()) {
@@ -388,42 +425,48 @@ class MainActivity : Activity() {
             return
         }
         val generation = searchGeneration
+        searchResults = emptyList()
         reload()
         if (viewMode != ViewMode.BROWSE) return
-        Thread {
-            val results = scan(currentDir, query, MAX_SEARCH_ENTRIES, SEARCH_BUDGET_MS)
+        val folder = currentDir
+        val hidden = showHidden
+        pendingSearch = searches.schedule({
+            val results = scan(folder, query, generation, hidden)
             runOnUiThread {
                 if (generation == searchGeneration && !isFinishing && !isDestroyed) {
+                    searching = false
                     searchResults = results
                     reload()
                 }
             }
-        }.start()
+        }, 180, java.util.concurrent.TimeUnit.MILLISECONDS)
     }
 
-    private fun scan(root: File, query: String, maxEntries: Int, budgetMs: Long): List<File> {
+    private fun scan(root: File, query: String, generation: Int, hidden: Boolean): List<File> {
         val results = mutableListOf<File>()
-        val deadline = System.currentTimeMillis() + budgetMs
+        val deadline = android.os.SystemClock.elapsedRealtime() + SEARCH_BUDGET_MS
         var visited = 0
         val stack = ArrayDeque<File>()
         stack.add(root)
-        while (stack.isNotEmpty() && visited < maxEntries && System.currentTimeMillis() < deadline) {
+        while (stack.isNotEmpty() && visited < MAX_SEARCH_ENTRIES && android.os.SystemClock.elapsedRealtime() < deadline) {
             val directory = stack.removeLast()
             val children = directory.listFiles() ?: continue
             for (child in children) {
-                visited++
+                if (generation != searchGeneration) return emptyList()
+                if (visited++ >= MAX_SEARCH_ENTRIES) break
+                if (!hidden && child.name.startsWith(".")) continue
                 if (child.name.contains(query, ignoreCase = true)) results.add(child)
-                if (child.isDirectory && !child.name.startsWith(".")) stack.add(child)
-                if (visited >= maxEntries || System.currentTimeMillis() >= deadline) break
+                if (child.isDirectory) stack.add(child)
             }
         }
-        return results.sortedWith(compareBy<File> { !it.isDirectory }.thenBy { it.name.lowercase(Locale.getDefault()) })
+        return results
     }
 
     // --------------------------------------------------------------- actions
 
     private fun showOverflowMenu() {
         val actions = mutableListOf<String>()
+        actions.add("FTP home")
         actions.add(if (viewMode == ViewMode.BROWSE) "• Browse" else "Browse")
         actions.add(if (viewMode == ViewMode.RECENT) "• Recent" else "Recent")
         actions.add(if (viewMode == ViewMode.FAVOURITES) "• Favourites" else "Favourites")
@@ -435,11 +478,11 @@ class MainActivity : Activity() {
         actions.add("Sort: ${sortMode.name.lowercase(Locale.getDefault()).replaceFirstChar { it.uppercase() }}")
         actions.add(if (showHidden) "Hide hidden files" else "Show hidden files")
         actions.add("Downloads")
-        actions.add("Network location")
         actions.add("Refresh")
         AlertDialog.Builder(this)
             .setItems(actions.toTypedArray()) { _, which ->
                 when (val action = actions[which].removePrefix("• ")) {
+                    "FTP home" -> home()
                     "Browse" -> {
                         viewMode = ViewMode.BROWSE
                         clearSearch()
@@ -474,10 +517,7 @@ class MainActivity : Activity() {
                         ftpServer = null
                         toast("FTP server stopped")
                     }
-                    "Downloads" -> if (hasFileAccess()) {
-                        navigateTo(File(externalRoot(), Environment.DIRECTORY_DOWNLOADS))
-                    }
-                    "Network location" -> showNetworkDialog()
+                    "Downloads" -> navigateTo(downloads())
                     "Refresh" -> reload()
                     "Show hidden files", "Hide hidden files" -> {
                         showHidden = !showHidden
@@ -629,7 +669,7 @@ class MainActivity : Activity() {
     }
 
     private fun contentUri(file: File): Uri =
-        Uri.parse("content://$packageName.files${file.absolutePath}")
+        Uri.Builder().scheme("content").authority("$packageName.files").path(file.absolutePath).build()
 
     // ------------------------------------------------------- recent/favourites
 
@@ -672,62 +712,34 @@ class MainActivity : Activity() {
 
     // ----------------------------------------------------------- APK install
 
-    private fun installApk(file: File) {
-        if (!packageManager.canRequestPackageInstalls()) {
-            AlertDialog.Builder(this)
-                .setTitle("Allow app installs?")
-                .setMessage("Android needs your permission before Files can install apps on this watch.")
-                .setPositiveButton("Settings") { _, _ ->
-                    try {
-                        startActivity(
-                            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),
-                        )
-                    } catch (_: Exception) {
-                        try {
-                            startActivity(
-                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")),
-                            )
-                        } catch (_: Exception) {
-                            toast("Open Settings to allow installs")
-                        }
-                    }
-                }
-                .setNegativeButton("Cancel", null)
-                .show()
-            return
-        }
-        try {
-            val installer = packageManager.packageInstaller
-            val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
-                setSize(file.length())
+    private fun withInstallPermission(action: () -> Unit) {
+        if (packageManager.canRequestPackageInstalls()) return action()
+        AlertDialog.Builder(this)
+            .setTitle("Allow app installs?")
+            .setMessage("Allow Files to install apps in Settings, then return to continue.")
+            .setPositiveButton("Settings") { _, _ ->
+                if (InstallReceiver.askPermission(this)) afterPermission = action
+                else toast("Install settings are unavailable on this watch")
             }
-            val sessionId = installer.createSession(params)
-            installer.openSession(sessionId).use { session ->
-                session.openWrite("colibry", 0, file.length()).use { output ->
-                    file.inputStream().use { input -> input.copyTo(output) }
-                    session.fsync(output)
-                }
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or
-                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-                val pending = PendingIntent.getBroadcast(
-                    this,
-                    sessionId,
-                    Intent(ACTION_INSTALL_RESULT).setPackage(packageName),
-                    flags,
-                )
-                session.commit(pending.intentSender)
-            }
-        } catch (error: Exception) {
-            toast("Could not install: ${error.message}")
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == InstallReceiver.PERMISSION) {
+            val resume = afterPermission
+            afterPermission = null
+            if (packageManager.canRequestPackageInstalls()) resume?.invoke()
+            else toast("Install permission not granted")
         }
     }
 
-    private fun registerInstallReceiver() {
-        val filter = IntentFilter(ACTION_INSTALL_RESULT)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(installReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(installReceiver, filter)
+    private fun installApk(file: File) = withInstallPermission {
+        toast("Preparing installer…")
+        transfers.execute {
+            try { InstallReceiver.submit(applicationContext, file) }
+            catch (e: Exception) { runOnUiThread { toast("Could not install: ${e.message}") } }
         }
     }
 
@@ -739,16 +751,6 @@ class MainActivity : Activity() {
         } else {
             checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
         }
-
-    private fun showAccessDialog() {
-        AlertDialog.Builder(this)
-            .setTitle("File access")
-            .setMessage("Allow Files to browse and manage files on this watch.")
-            .setPositiveButton("Allow") { _, _ -> requestFileAccess() }
-            .setNegativeButton("Not now", null)
-            .setCancelable(false)
-            .show()
-    }
 
     private fun requestFileAccess() {
         try {
@@ -820,92 +822,231 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------- network FTP
 
-    private fun showNetworkDialog() {
-        val input = EditText(this).apply {
-            setText(networkUrl)
-            setSelection(text.length)
-            setSingleLine()
-            hint = "ftp://user:pass@host:21/path"
-            setHintTextColor(Ui.MUTED)
-            setTextColor(Color.WHITE)
-            setBackgroundColor(Color.TRANSPARENT)
+    private fun showNetworkDialog(addressText: String = networkUrl, userText: String? = null) {
+        val page = WatchPage(this, "Connect to FTP", theme.secondary)
+        val saved = runCatching { URI(addressText) }.getOrNull()
+        fun field(title: String, example: String, kind: Int, initial: String = ""): EditText {
+            val label = page.label(title, color = theme.secondary)
+            return EditText(this).apply {
+                id = View.generateViewId()
+                label.labelFor = id
+                hint = example
+                inputType = kind
+                setSingleLine()
+                imeOptions = EditorInfo.IME_ACTION_NEXT or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                isSaveEnabled = false
+                setText(initial)
+                setSelection(length())
+                gravity = Gravity.CENTER
+                setHintTextColor(Ui.MUTED)
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                minHeight = Ui.dp(this@MainActivity, 48)
+                page.add(this)
+            }
         }
-        AlertDialog.Builder(this)
-            .setTitle("Network location")
-            .setView(input)
-            .setPositiveButton("Connect") { _, _ -> connectNetwork(input.text.toString().trim()) }
-            .setNegativeButton("Cancel", null)
-            .show()
+        val plain = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        val address = field("Server or FTP URL", "192.168.1.20", plain or InputType.TYPE_TEXT_VARIATION_URI, saved?.host.orEmpty())
+        val port = field("Port", "21", InputType.TYPE_CLASS_NUMBER, saved?.port?.takeIf { it > 0 && it != 21 }?.toString().orEmpty())
+        val folder = field("Start folder", "/", plain, saved?.path?.takeUnless { it == "/" }.orEmpty())
+        val user = field("Username", "Anonymous", plain, userText ?: preferences.getString("ftpUser", "").orEmpty())
+        val password = field("Password", "Optional", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
+        password.imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        val fields = listOf(address, port, folder, user, password)
+        fields.zipWithNext().forEach { (current, next) -> current.nextFocusForwardId = next.id }
+        fun submit() {
+            if (screen != Screen.CONNECT) return
+            fun invalid(field: EditText, message: String) {
+                field.requestFocus()
+                field.error = message
+            }
+            val raw = address.text.toString().trim()
+            val url = if (raw.contains("://")) raw else "ftp://$raw"
+            val uri = runCatching { URI(url.replace(" ", "%20")) }.getOrNull()
+            val host = uri?.host
+            if (uri == null || host.isNullOrBlank() || !uri.scheme.equals("ftp", true) ||
+                uri.query != null || uri.fragment != null || uri.rawAuthority.endsWith(':')) {
+                return invalid(address, "Enter a host or ftp:// address")
+            }
+            val number = if (uri.port != -1) uri.port else port.text.toString().trim().ifEmpty { "21" }.toIntOrNull()
+            if (number == null || number !in 1..65535) {
+                return invalid(if (uri.port == -1) port else address, "Port must be 1–65535")
+            }
+            val info = uri.userInfo
+            val username = info?.substringBefore(':') ?: user.text.toString().trim()
+            val secret = info?.substringAfter(':', password.text.toString()) ?: password.text.toString()
+            val path = "/" + uri.path.orEmpty().ifEmpty { folder.text.toString().trim() }.trim('/')
+            if (listOf(path, username, secret).any { value -> value.any { it.isISOControl() } }) {
+                return invalid(address, "Remove control characters from the connection details")
+            }
+            val safeUrl = runCatching { URI("ftp", null, host, number, path, null, null).toASCIIString() }.getOrNull()
+                ?: return invalid(address, "Check server and folder")
+            password.setText("")
+            connectNetwork(host, number, path, username, secret, safeUrl)
+        }
+        password.setOnEditorActionListener { _, action, _ ->
+            if (action == EditorInfo.IME_ACTION_GO || action == EditorInfo.IME_ACTION_DONE) {
+                submit()
+                true
+            } else false
+        }
+        page.action("Connect", true) { submit() }
+        page.label("Plain FTP · Use trusted Wi-Fi. Passwords are not saved.")
+        if (networkUrl.isNotEmpty()) page.action("Forget server") {
+            preferences.edit().remove(KEY_NETWORK_URL).remove("ftpUser").apply()
+            networkUrl = ""
+            showNetworkDialog()
+        }
+        page.action("Back") { home() }
+        show(Screen.CONNECT, page)
     }
 
-    private fun connectNetwork(raw: String) {
-        if (raw.isEmpty()) return
-        val url = if (raw.contains("://")) raw else "ftp://$raw"
-        val uri = try {
-            Uri.parse(url)
-        } catch (_: Exception) {
-            null
-        }
-        val host = uri?.host
-        if (uri == null || host.isNullOrEmpty() || uri.scheme?.lowercase(Locale.US) != "ftp") {
-            toast("Use ftp://user:pass@host:21/path")
-            return
-        }
-        val port = if (uri.port > 0) uri.port else 21
-        val userInfo = uri.userInfo.orEmpty()
-        val user = userInfo.substringBefore(':').ifEmpty { "anonymous" }
-        val password = if (userInfo.contains(':')) userInfo.substringAfter(':') else ""
-        val path = uri.path?.takeIf { it.isNotEmpty() } ?: "/"
-        networkUrl = raw
-        networkLabel = host
-        preferences.edit().putString(KEY_NETWORK_URL, raw).apply()
-        toast("Connecting…")
-        Thread {
+    private fun connectNetwork(host: String, port: Int, path: String, user: String, password: String, safeUrl: String) {
+        val generation = ++connection
+        transferPage("Connecting", host)
+        transfers.execute {
             try {
-                disconnectNetwork(quiet = true)
-                val client = FtpClient(host, port, user, password)
-                ftpClient = client
+                val client = FtpClient(host, port, user.ifBlank { "anonymous" }, password)
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed) showRemoteDirectory(path)
+                    if (generation != connection || isFinishing || isDestroyed) {
+                        Thread { client.close() }.start()
+                        return@runOnUiThread
+                    }
+                    ftpClient = client
+                    networkUrl = safeUrl
+                    networkLabel = host
+                    preferences.edit().putString(KEY_NETWORK_URL, safeUrl).putString("ftpUser", user).apply()
+                    showRemoteDirectory(path)
                 }
             } catch (error: Exception) {
-                runOnUiThread { toast("Connection failed: ${error.message}") }
+                networkError(generation, error, safeUrl, user)
             }
-        }.start()
+        }
+    }
+
+    private fun transferPage(title: String, detail: String): TextView {
+        val page = WatchPage(this, title, theme.secondary)
+        page.label(detail)
+        val progress = page.label("Please wait…")
+        page.action("Cancel") { disconnectNetwork(quiet = true); home() }
+        show(Screen.TRANSFER, page)
+        return progress
+    }
+
+    private fun networkError(
+        generation: Int,
+        error: Exception,
+        address: String = networkUrl,
+        username: String? = null,
+    ) = runOnUiThread {
+        if (generation == connection && !isFinishing && !isDestroyed) {
+            disconnectNetwork(quiet = true)
+            show(Screen.ERROR, WatchPage(this, "FTP error", theme.secondary).apply {
+                label(error.message ?: "Connection lost")
+                action("Reconnect", true) { showNetworkDialog(address, username) }
+                action("FTP home") { home() }
+            })
+        }
     }
 
     private fun showRemoteDirectory(path: String) {
         val client = ftpClient ?: return
-        toast("Loading ${path}…")
-        Thread {
+        val generation = connection
+        transferPage("Loading", path)
+        transfers.execute {
             val entries = try {
                 client.list(path)
             } catch (error: Exception) {
-                runOnUiThread { toast("FTP error: ${error.message}") }
-                return@Thread
+                networkError(generation, error)
+                return@execute
             }
             runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (generation != connection || isFinishing || isDestroyed) return@runOnUiThread
+                if (remotePath != path) remotePosition = 0
                 remotePath = path
-                val labels = entries.map {
-                    if (it.isDirectory) "${it.name}/" else "${it.name}  ${Ui.formatSize(it.size)}"
-                }.toTypedArray()
-                val builder = AlertDialog.Builder(this)
-                    .setTitle("$networkLabel:$path")
-                    .setPositiveButton(if (path == "/") "Disconnect" else "Up") { _, _ ->
-                        if (path == "/") disconnectNetwork() else showRemoteDirectory(parentOf(path))
+                remoteEntries = entries
+                remoteBrowser()
+            }
+        }
+    }
+
+    private fun remoteBrowser() {
+        val entries = if (apksOnly) remoteEntries.filter { it.isDirectory || it.name.endsWith(".apk", true) }
+            else remoteEntries
+        val labels = entries.map {
+            when {
+                it.isDirectory -> "${it.name}/"
+                it.name.endsWith(".apk", true) -> "${it.name}\nAPK · ${remoteSize(it)}"
+                else -> "${it.name}\n${remoteSize(it)}"
+            }
+        }
+        val list = ListView(this).apply {
+            fun px(n: Int) = Ui.dp(this@MainActivity, n)
+            setBackgroundColor(this@MainActivity.theme.background)
+            setPadding(px(14), px(22), px(14), px(42))
+            clipToPadding = false
+            divider = null
+            dividerHeight = px(4)
+            addHeaderView(TextView(this@MainActivity).apply {
+                text = "$networkLabel\n$remotePath"
+                gravity = Gravity.CENTER
+                textSize = 12f
+                setTextColor(this@MainActivity.theme.secondary)
+            }, null, false)
+            addHeaderView(headerAction(if (apksOnly) "Show all files" else "APKs only") {
+                apksOnly = !apksOnly
+                remotePosition = 0
+                remoteBrowser()
+            }, null, false)
+            if (remotePath != "/") addHeaderView(headerAction("↑ Up") { back() }, null, false)
+            if (entries.isEmpty()) addFooterView(TextView(this@MainActivity).apply {
+                text = if (apksOnly) "No APKs here" else "Empty folder"
+                gravity = Gravity.CENTER
+                minHeight = px(44)
+            }, null, false)
+            addFooterView(headerAction("Refresh") { showRemoteDirectory(remotePath) }, null, false)
+            addFooterView(headerAction("FTP home") { home() }, null, false)
+            adapter = object : ArrayAdapter<String>(this@MainActivity, android.R.layout.simple_list_item_1, labels) {
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
+                    val view = super.getView(position, convertView, parent) as TextView
+                    return view.apply {
+                        setSingleLine(false)
+                        maxLines = 4
+                        ellipsize = TextUtils.TruncateAt.END
+                        minHeight = px(48)
+                        textSize = 13f
+                        gravity = Gravity.CENTER
+                        setPadding(px(8), px(7), px(8), px(7))
+                        setBackgroundResource(R.drawable.row_background)
+                        setTextColor(if (entries[position].isDirectory) this@MainActivity.theme.secondary else Color.WHITE)
                     }
-                    .setNegativeButton("Close", null)
-                if (entries.isEmpty()) {
-                    builder.setMessage("Empty folder").show()
-                } else {
-                    builder.setItems(labels) { _, which ->
-                        val entry = entries[which]
-                        if (entry.isDirectory) showRemoteDirectory(entry.path) else downloadRemote(entry)
-                    }.show()
                 }
             }
-        }.start()
+            setOnItemClickListener { _, _, index, _ ->
+                val entry = entries.getOrNull(index - headerViewsCount) ?: return@setOnItemClickListener
+                remotePosition = firstVisiblePosition
+                when {
+                    entry.isDirectory -> showRemoteDirectory(entry.path)
+                    entry.name.endsWith(".apk", true) -> apkActions(entry)
+                    else -> downloadRemote(entry)
+                }
+            }
+            if (remotePosition in 1 until count) setSelection(remotePosition)
+        }
+        show(Screen.REMOTE, list)
+    }
+
+    private fun remoteSize(entry: RemoteEntry) =
+        if (entry.size > 0) Ui.formatSize(entry.size) else "Size unknown"
+
+    private fun apkActions(entry: RemoteEntry) {
+        show(Screen.APK, WatchPage(this, "APK", theme.secondary).apply {
+            label(entry.name, 14f, Color.WHITE)
+            label("$networkLabel · ${remoteSize(entry)}")
+            action("Install", true) { withInstallPermission { downloadRemote(entry, install = true) } }
+            action("Save to downloads") { downloadRemote(entry) }
+            action("Back") { remoteBrowser() }
+        })
     }
 
     private fun parentOf(path: String): String {
@@ -914,32 +1055,71 @@ class MainActivity : Activity() {
         return if (parent.isEmpty()) "/" else parent
     }
 
-    private fun downloadRemote(entry: RemoteEntry) {
-        val destination = File(
-            if (hasFileAccess()) File(externalRoot(), Environment.DIRECTORY_DOWNLOADS) else appRoot(),
-            entry.name,
-        )
-        val progress = AlertDialog.Builder(this)
-            .setTitle("Downloading")
-            .setMessage(entry.name)
-            .setCancelable(false)
-            .create()
-        progress.show()
-        Thread {
+    private fun downloadRemote(entry: RemoteEntry, install: Boolean = false) {
+        val client = ftpClient ?: return
+        val generation = connection
+        val folder = if (install) cacheDir else downloads()
+        // The installer stages its own copy while the FTP download still exists.
+        val budget = (folder.usableSpace - 4L * 1024 * 1024) / (if (install) 2 else 1)
+        if (entry.size > budget) {
+            toast("Not enough free storage on the watch")
+            return
+        }
+        val progress = transferPage(if (install) "Getting APK" else "Downloading", entry.name)
+        transfers.execute {
+            var transferred = false
             try {
-                val client = ftpClient ?: throw IllegalStateException("Not connected")
-                client.download(entry.path, destination)
-                runOnUiThread {
-                    progress.dismiss()
-                    showDownloaded(destination)
+                val temp = File.createTempFile("ftp-", ".part", folder)
+                try {
+                    var last = 0L
+                    client.download(entry.path, temp) { bytes ->
+                        check(generation == connection) { "Canceled" }
+                        check(bytes <= budget) { "Not enough free storage" }
+                        check(entry.size <= 0 || bytes <= entry.size) { "Remote file changed. Refresh the folder." }
+                        if (bytes - last >= 262144 || bytes == entry.size) {
+                            last = bytes
+                            val text = if (entry.size > 0) "${bytes * 100 / entry.size}% · ${Ui.formatSize(bytes)}"
+                                else Ui.formatSize(bytes)
+                            runOnUiThread {
+                                if (generation == connection && !isDestroyed) progress.text = text
+                            }
+                        }
+                    }
+                    transferred = true
+                    check(generation == connection) { "Canceled" }
+                    check(entry.size <= 0 || temp.length() == entry.size) { "Incomplete download" }
+                    val saved = if (install) {
+                        runOnUiThread { progress.text = "Preparing installer…" }
+                        InstallReceiver.submit(applicationContext, temp) {
+                            check(generation == connection) { "Canceled" }
+                        }
+                        null
+                    } else {
+                        val file = File(folder, entry.name)
+                        check(file.canonicalFile.parentFile == folder.canonicalFile) { "Invalid filename" }
+                        val target = generateSequence(0) { it + 1 }.map { n ->
+                            if (n == 0) file else File(folder, "$n-${entry.name}")
+                        }.first { !it.exists() }
+                        java.nio.file.Files.move(temp.toPath(), target.toPath())
+                        target
+                    }
+                    runOnUiThread {
+                        if (generation != connection || isDestroyed || isFinishing) return@runOnUiThread
+                        remoteBrowser()
+                        if (saved != null) showDownloaded(saved)
+                    }
+                } finally {
+                    temp.delete()
                 }
             } catch (error: Exception) {
-                runOnUiThread {
-                    progress.dismiss()
-                    toast("Download failed: ${error.message}")
+                if (!transferred) networkError(generation, error)
+                else runOnUiThread {
+                    if (generation != connection || isDestroyed || isFinishing) return@runOnUiThread
+                    if (install) apkActions(entry) else remoteBrowser()
+                    toast(error.message ?: "Could not use the download")
                 }
             }
-        }.start()
+        }
     }
 
     private fun showDownloaded(file: File) {
@@ -949,8 +1129,7 @@ class MainActivity : Activity() {
             arrayOf("Open", "Share", "Done")
         }
         AlertDialog.Builder(this)
-            .setTitle("Downloaded")
-            .setMessage(file.name)
+            .setTitle("Saved: ${file.name}")
             .setItems(actions) { _, which ->
                 when (actions[which]) {
                     "Install" -> installApk(file)
@@ -966,31 +1145,44 @@ class MainActivity : Activity() {
         val client = ftpClient ?: return
         val target = if (remotePath.endsWith("/")) "$remotePath${file.name}" else "$remotePath/${file.name}"
         toast("Uploading ${file.name}…")
-        Thread {
+        transfers.execute {
             try {
                 client.upload(file, target)
                 runOnUiThread { toast("Uploaded to $target") }
             } catch (error: Exception) {
                 runOnUiThread { toast("Upload failed: ${error.message}") }
             }
-        }.start()
+        }
     }
 
     private fun disconnectNetwork(quiet: Boolean = false) {
+        connection++
+        remoteEntries = emptyList()
+        remotePosition = 0
+        apksOnly = false
         val client = ftpClient
         ftpClient = null
-        Thread {
-            try {
-                client?.close()
-            } catch (_: Exception) {}
-        }.start()
+        if (client != null) Thread { runCatching { client.close() } }.start()
         if (!quiet) toast("Disconnected")
     }
 
     // ------------------------------------------------------------- navigation
 
     @Suppress("OVERRIDE_DEPRECATION")
-    override fun onBackPressed() {
+    override fun onBackPressed() = back()
+
+    private fun back() {
+        when (screen) {
+            Screen.HOME -> { finish(); return }
+            Screen.CONNECT, Screen.ERROR -> { home(); return }
+            Screen.APK -> { remoteBrowser(); return }
+            Screen.TRANSFER -> { disconnectNetwork(quiet = true); home(); return }
+            Screen.REMOTE -> {
+                if (remotePath == "/") home() else showRemoteDirectory(parentOf(remotePath))
+                return
+            }
+            Screen.LOCAL -> Unit
+        }
         if (searchQuery.isNotEmpty()) {
             hideSearch()
             reload()
@@ -1005,7 +1197,7 @@ class MainActivity : Activity() {
         if (parent != null && currentDir != externalRoot() && currentDir != appRoot()) {
             navigateTo(parent)
         } else {
-            super.onBackPressed()
+            home()
         }
     }
 
@@ -1034,7 +1226,6 @@ class MainActivity : Activity() {
     }
 
     private companion object {
-        const val ACTION_INSTALL_RESULT = "com.colibry.files.wear.INSTALL_RESULT"
         const val ACCESS_REQUEST = 9
         const val KEY_THEME = "theme"
         const val KEY_FAVOURITES = "favourites"

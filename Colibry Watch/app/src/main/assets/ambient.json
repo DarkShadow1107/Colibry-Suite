@@ -1,0 +1,540 @@
+{
+  "tetris": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 145,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "flip": [
+    {
+      "kind": "hours",
+      "x": 142,
+      "y": 209,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 154
+    },
+    {
+      "kind": "minutes",
+      "x": 308,
+      "y": 209,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 154
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "aurora": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 212,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "orbit": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 212,
+      "size": 67,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "analog": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 225,
+      "w": 360,
+      "size": 68,
+      "weight": "light",
+      "color": "#959da8"
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "digital": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 212,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "equalizer": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 212,
+      "size": 78,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "starfield": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 212,
+      "size": 78,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "matrix": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 212,
+      "size": 76,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "tetromino": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 145,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "pulse": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 254,
+      "size": 79,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "stride": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 145,
+      "size": 63,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "summit": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 230,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "relay": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 150,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "tempo": [
+    {
+      "kind": "hours",
+      "x": 225,
+      "y": 173,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 134
+    },
+    {
+      "kind": "minutes",
+      "x": 225,
+      "y": 268,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 134
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 355,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "oxygen": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 226,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "lanes": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 145,
+      "size": 72,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "target": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 222,
+      "size": 74,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "vitals": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 226,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "trail": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 211,
+      "size": 76,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "studio": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 190,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "circuit": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 220,
+      "size": 80,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "eclipse": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 215,
+      "size": 72,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "ridge": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 145,
+      "size": 76,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "metro": [
+    {
+      "kind": "time",
+      "x": 259,
+      "y": 166,
+      "size": 68,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 280
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 326,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ],
+  "vinyl": [
+    {
+      "kind": "time",
+      "x": 225,
+      "y": 219,
+      "size": 58,
+      "color": "#959da8",
+      "weight": "light",
+      "w": 380
+    },
+    {
+      "kind": "date",
+      "x": 225,
+      "y": 116,
+      "w": 280,
+      "size": 20,
+      "weight": "normal",
+      "color": "#737b86"
+    }
+  ]
+}

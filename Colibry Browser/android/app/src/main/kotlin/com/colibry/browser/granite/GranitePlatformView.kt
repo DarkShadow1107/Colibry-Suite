@@ -39,10 +39,15 @@ class GranitePlatformView(
     private val appContext = context.applicationContext
     private val geckoView: GeckoView
     private val session: GeckoSession
+    private val reader: PageReader?
+    private var active = true
+    private var pageReady = false
     private val channel: MethodChannel
     private val delegate = Delegate()
     private var currentUrl: String = "about:blank"
     private var lastSentProgress = -1
+    private var findGeneration = 0
+    private var loadFailed = false
     private var canGoBack: Boolean = false
     private var canGoForward: Boolean = false
     private var pendingInitialUrl: String? = initialUrl
@@ -77,6 +82,11 @@ class GranitePlatformView(
         }
         geckoView.setSession(session)
         session.open(runtime)
+        reader = if (privateMode) null else PageReader(session, { !disposed && pageReady && !loadFailed }) {
+            // Flutter can host AndroidView in a non-focusable virtual display.
+            // The activity checks window focus separately before sending to Agent.
+            active && geckoView.isShown
+        }.also { it.install(runtime) }
         channel = MethodChannel(messenger, "zenith/granite/gecko/$viewId")
         channel.setMethodCallHandler(this)
         applySettings(settings)
@@ -87,7 +97,10 @@ class GranitePlatformView(
     override fun getView(): View = geckoView
 
     override fun dispose() {
+        if (disposed) return
         disposed = true
+        reader?.close()
+        findGeneration++
         channel.setMethodCallHandler(null)
         downloads.values.forEach { task ->
             task.cancelled.set(true)
@@ -96,17 +109,33 @@ class GranitePlatformView(
         downloads.clear()
         downloadExecutor.shutdownNow()
         try {
-            session.close()
+            geckoView.releaseSession()
         } catch (_: Throwable) {}
+        runCatching { session.close() }
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        if (disposed) {
+            result.error("CLOSED", "Tab closed", null)
+            return
+        }
+        try {
+            handleCommand(call, result)
+        } catch (error: RuntimeException) {
+            result.error("COMMAND_FAILED", error.message, null)
+        }
+    }
+
+    private fun handleCommand(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "applySettings" -> { applySettings(call.arguments as? Map<*, *>); result.success(null) }
             "attach" -> {
                 val url = call.argument<String>("url") ?: pendingInitialUrl
                 pendingInitialUrl = null
-                if (!url.isNullOrBlank() && url != "about:blank") session.loadUri(url)
+                if (!url.isNullOrBlank() && url != "about:blank") {
+                    if (reader == null) session.loadUri(url)
+                    else reader.whenReady { if (currentUrl == "about:blank") session.loadUri(url) }
+                }
                 result.success(null)
             }
             "loadUrl" -> {
@@ -115,12 +144,8 @@ class GranitePlatformView(
                     result.error("BAD_URL", "url is null or empty", null)
                     return
                 }
-                try {
-                    session.loadUri(url)
-                    currentUrl = url
-                } catch (t: Throwable) {
-                    result.error("LOAD_FAILED", t.message, null)
-                }
+                session.loadUri(url)
+                currentUrl = url
                 result.success(null)
             }
             "reload" -> {
@@ -143,7 +168,7 @@ class GranitePlatformView(
             "canGoForward" -> result.success(canGoForward)
             "currentUrl" -> result.success(currentUrl)
             "setActive" -> {
-                val active = call.argument<Boolean>("active") ?: true
+                active = call.argument<Boolean>("active") ?: true
                 session.setActive(active)
                 result.success(null)
             }
@@ -156,6 +181,7 @@ class GranitePlatformView(
                 result.success(null)
             }
             "clearFind" -> {
+                findGeneration++
                 session.finder.clear()
                 result.success(null)
             }
@@ -173,6 +199,7 @@ class GranitePlatformView(
                     result.success(true)
                 }
             }
+            "readPage" -> if (reader != null) reader.read(result) else result.success(null)
             "evaluateJavascript" -> {
                 result.error("UNSUPPORTED", "Page scripting is not exposed by this Gecko bridge", null)
             }
@@ -181,9 +208,12 @@ class GranitePlatformView(
     }
 
     private fun find(query: String?, flags: Int) {
+        val generation = ++findGeneration
         session.finder.setDisplayFlags(GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL)
         session.finder.find(query, flags).accept { match ->
-            if (match != null) channel.invokeMethod("onFindResult", mapOf("active" to match.current, "total" to match.total.coerceAtLeast(0)))
+            if (!disposed && generation == findGeneration && match != null) {
+                channel.invokeMethod("onFindResult", mapOf("active" to match.current, "total" to match.total.coerceAtLeast(0)))
+            }
         }
     }
 
@@ -296,11 +326,13 @@ class GranitePlatformView(
         }
 
         override fun onCanGoBack(session: GeckoSession, canGoBack: Boolean) {
+            if (disposed || this@GranitePlatformView.canGoBack == canGoBack) return
             this@GranitePlatformView.canGoBack = canGoBack
             channel.invokeMethod("onCanGoBack", canGoBack)
         }
 
         override fun onCanGoForward(session: GeckoSession, canGoForward: Boolean) {
+            if (disposed || this@GranitePlatformView.canGoForward == canGoForward) return
             this@GranitePlatformView.canGoForward = canGoForward
             channel.invokeMethod("onCanGoForward", canGoForward)
         }
@@ -341,17 +373,18 @@ class GranitePlatformView(
             uri: String?,
             error: org.mozilla.geckoview.WebRequestError,
         ): GeckoResult<String> {
-            channel.invokeMethod(
-                "onLoadError",
-                mapOf("url" to uri, "error" to error.toString()),
-            )
-            return GeckoResult.fromValue(uri ?: "")
+            loadFailed = true
+            if (!disposed) channel.invokeMethod("onLoadError", uri ?: currentUrl)
+            // Gecko expects an error page URI here. Returning the failing
+            // address asks the engine to fetch it a second time.
+            return GeckoResult<String>().apply { complete(null) }
         }
 
         override fun onProgressChange(session: GeckoSession, progress: Int) {
             // Gecko emits progress very often; the Flutter side only draws a
             // 2 dp bar, so send at most one message per 5% (and always 100).
             val clamped = progress.coerceIn(0, 100)
+            if (disposed || loadFailed || clamped == lastSentProgress) return
             if (clamped == 100 ||
                 lastSentProgress < 0 ||
                 kotlin.math.abs(clamped - lastSentProgress) >= 5
@@ -361,14 +394,27 @@ class GranitePlatformView(
             }
         }
 
+        override fun onLocationChange(session: GeckoSession, url: String?,
+                                      perms: List<GeckoSession.PermissionDelegate.ContentPermission>, hasUserGesture: Boolean) {
+            if (!disposed && !url.isNullOrBlank()) reader?.location(url)
+        }
+
         override fun onPageStart(session: GeckoSession, url: String) {
+            if (disposed) return
+            pageReady = false
+            reader?.invalidate()
+            loadFailed = false
+            findGeneration++
             currentUrl = url
             lastSentProgress = -1
             channel.invokeMethod("onLoadStart", url)
         }
 
         override fun onPageStop(session: GeckoSession, success: Boolean) {
-            channel.invokeMethod("onLoadStop", currentUrl)
+            pageReady = success && !loadFailed
+            if (!disposed && !loadFailed) {
+                channel.invokeMethod(if (success) "onLoadStop" else "onLoadCancelled", currentUrl)
+            }
         }
 
         override fun onContentPermissionRequest(

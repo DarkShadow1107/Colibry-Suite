@@ -39,7 +39,7 @@ class IconGradientTest(unittest.TestCase):
         registry = json.loads((ROOT / 'apps.json').read_text(encoding='utf-8'))
         designs = json.loads((ROOT / 'branding/icons.json').read_text(encoding='utf-8'))
         for app in registry['apps']:
-            design = designs[app['Name']]
+            design = designs[icons.design_name(app)]
             if 'layers' not in design:
                 continue  # Supplied bitmaps use a full-size launcher instead.
             with self.subTest(app=app['Name']):

@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     viewBox="0 0 512 512" width="512" height="512" role="img" aria-labelledby="title">
+  <title id="title">Colibry Agent</title>
+  <defs>
+    <path id="tile" d="M154 16H358C451 16 496 61 496 154V358C496 451 451 496 358 496H154C61 496 16 451 16 358V154C16 61 61 16 154 16Z"/>
+    <clipPath id="mask"><use xlink:href="#tile"/></clipPath>
+    <linearGradient id="back" x1=".42" y1="0" x2=".63" y2=".72">
+      <stop stop-color="#ffae30"/><stop offset=".34" stop-color="#eb5a00"/>
+      <stop offset=".69" stop-color="#c94000"/><stop offset="1" stop-color="#952500"/>
+    </linearGradient>
+    <linearGradient id="fold" x1=".25" y1="0" x2=".63" y2="1">
+      <stop stop-color="#ffdb8d"/><stop offset=".32" stop-color="#ffae36"/>
+      <stop offset=".66" stop-color="#f67909"/><stop offset="1" stop-color="#df4a00"/>
+    </linearGradient>
+    <linearGradient id="edge" x1=".2" y1="0" x2=".8" y2="1">
+      <stop stop-color="#ffffd5"/><stop offset=".46" stop-color="#ffc972"/>
+      <stop offset="1" stop-color="#9a2200"/>
+    </linearGradient>
+    <linearGradient id="cream" x1=".2" y1="0" x2=".62" y2="1">
+      <stop stop-color="#fffff8"/><stop offset=".34" stop-color="#fff0cf"/>
+      <stop offset=".68" stop-color="#ffdc9c"/><stop offset="1" stop-color="#ffa44d"/>
+    </linearGradient>
+    <linearGradient id="spark" x1=".3" y1="0" x2=".7" y2="1">
+      <stop stop-color="#c23e00"/><stop offset=".43" stop-color="#f47106"/>
+      <stop offset="1" stop-color="#ffb02d"/>
+    </linearGradient>
+    <filter id="shadow" x="-35%" y="-35%" width="180%" height="190%" color-interpolation-filters="sRGB">
+      <feDropShadow dx="9" dy="13" stdDeviation="13" flood-color="#8f2400" flood-opacity=".5"/>
+      <feDropShadow dx="2" dy="3" stdDeviation="3" flood-color="#a23300" flood-opacity=".34"/>
+    </filter>
+    <path id="bubble" d="M244 103C333 103 400 163 400 245C400 326 336 386 245 386C226 386 208 383 191 378L125 408C115 412 106 404 109 393L124 333C102 309 88 279 88 245C88 163 155 103 244 103Z"/>
+    <path id="star" d="M234 159Q244 134 254 159C266 202 285 221 328 233Q352 243 328 253C285 265 266 284 254 327Q244 352 234 327C222 284 203 265 160 253Q136 243 160 233C203 221 222 202 234 159Z"/>
+  </defs>
+  <use xlink:href="#tile" fill="url(#back)"/>
+  <g clip-path="url(#mask)">
+    <path d="M4 5L122 16C283 15 302 336 440 336C474 336 492 313 504 277V506H4Z"
+          fill="url(#fold)" stroke="#ffda91" stroke-opacity=".6" stroke-width="2" filter="url(#shadow)"/>
+  </g>
+  <use xlink:href="#tile" fill="none" stroke="url(#edge)" stroke-width="3"/>
+  <g filter="url(#shadow)">
+    <use xlink:href="#bubble" fill="url(#cream)" stroke="url(#edge)" stroke-width="2"/>
+    <path d="M90 254C82 159 168 94 263 105C158 106 92 169 90 254Z" fill="#fffff6"/>
+  </g>
+  <use xlink:href="#star" y="3" fill="#fffbed" opacity=".8"/>
+  <use xlink:href="#star" fill="url(#spark)"/>
+  <g transform="translate(386 122) scale(.47) translate(-244 -243)" filter="url(#shadow)">
+    <use xlink:href="#star" fill="url(#cream)" stroke="#fff9db" stroke-width="3"/>
+  </g>
+</svg>

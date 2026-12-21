@@ -1,6 +1,6 @@
 package com.colibry.watch.phone.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -64,7 +64,7 @@ fun ColibryWatchTheme(
         outline = Color.White.copy(alpha = 0.16f),
         error = Color(0xFFFF5A7A),
     )
-    CompositionLocalProvider(LocalSuiteTheme provides suite) {
+    CompositionLocalProvider(LocalSuiteTheme provides suite, LocalContentColor provides dark.onBackground) {
         MaterialTheme(colorScheme = dark, typography = SuiteTypography, content = content)
     }
 }

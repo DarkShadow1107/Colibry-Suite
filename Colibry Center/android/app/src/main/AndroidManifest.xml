@@ -21,8 +21,8 @@
         <package android:name="com.colibry.watch"/>
         <package android:name="com.colibry.browser"/>
         <package android:name="com.colibry.keyboard"/>
-        <package android:name="com.colibry.files.wear"/>
         <package android:name="com.colibry.health"/>
+        <package android:name="com.colibry.agent"/>
     </queries>
     <application android:label="Center" android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"
@@ -37,6 +37,9 @@
             </intent-filter>
         </activity>
         <meta-data android:name="flutterEmbedding" android:value="2"/>
+        <receiver android:name=".CenterReplacedReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+        </receiver>
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.updates" android:exported="false"
             android:grantUriPermissions="true">

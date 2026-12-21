@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/storage_path.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons/lucide_icons.dart';
 import 'package:provider/provider.dart';
@@ -1895,7 +1896,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           SnackBar(
                             content: Text(
                               outcome.failed > 0 && outcome.trashed.isEmpty
-                                  ? (outcome.error ?? summary)
+                                  ? storageMessage(outcome.error ?? summary)
                                   : summary,
                             ),
                             action: outcome.trashed.isEmpty
@@ -2038,7 +2039,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          message,
+          storageMessage(message),
           style: GlassTextStyles.bodySmall.copyWith(
             color: GlassColors.textPrimary,
           ),
@@ -2064,7 +2065,7 @@ class _AppVersionFooter extends StatelessWidget {
           Container(width: 14, height: 1, color: GlassColors.glassBorder),
           const SizedBox(width: 10),
           Text(
-            'Files  \u00B7  v0.95 Beta',
+            'Files  \u00B7  v0.96 Beta',
             style: GlassTextStyles.labelSmall.copyWith(
               color: GlassColors.textMuted,
               fontSize: 10,

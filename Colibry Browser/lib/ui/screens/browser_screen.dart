@@ -25,6 +25,7 @@ import '../widgets/find_bar.dart';
 import '../widgets/granite/granite_view.dart';
 import '../widgets/granite_banner.dart';
 import '../widgets/url_bar.dart';
+import 'agent_page.dart';
 import 'bookmarks_screen.dart';
 import 'downloads_screen.dart';
 import 'history_screen.dart';
@@ -33,6 +34,10 @@ import 'search_engine_screen.dart';
 import 'settings_screen.dart';
 import 'tabs_screen.dart';
 import 'theme_selector_sheet.dart';
+
+// A dialog, menu or extension panel still shows the underlying web page.
+// Only a covering page route should deactivate the selected Gecko session.
+final browserPageObserver = RouteObserver<PageRoute<dynamic>>();
 
 class BrowserScreen extends StatefulWidget {
   const BrowserScreen({super.key});
@@ -44,6 +49,7 @@ class BrowserScreen extends StatefulWidget {
 class _BrowserScreenState extends State<BrowserScreen>
     with TickerProviderStateMixin {
   bool _findOpen = false;
+  bool _agentOpen = false;
   GraniteController? _activeController;
   final _retainedTabIds = <String>[];
   final _controllers = <String, GraniteController>{};
@@ -332,6 +338,37 @@ class _BrowserScreenState extends State<BrowserScreen>
     return true;
   }
 
+  Future<void> _openAgent() async {
+    final tabs = context.read<TabsController>();
+    final tab = tabs.activeTab;
+    if (_agentOpen ||
+        tab == null ||
+        tab.isIncognito ||
+        _blockedByRestrictions) {
+      return;
+    }
+    _agentOpen = true;
+    try {
+      FocusScope.of(context).unfocus();
+      await askAgent(
+        context,
+        _activeTabIsStartPage() ? null : _controllers[tab.id],
+        stillCurrent: () =>
+            mounted &&
+            tabs.activeTabId == tab.id &&
+            tabs.activeTab?.isIncognito == false &&
+            !_blockedByRestrictions,
+      );
+    } on PlatformException {
+      if (!mounted) return;
+      _showError(
+        'Could not open Agent. Try again after the page finishes loading.',
+      );
+    } finally {
+      _agentOpen = false;
+    }
+  }
+
   void _showMenu() async {
     final settings = context.read<SettingsController>();
     final tabs = context.read<TabsController>();
@@ -339,17 +376,20 @@ class _BrowserScreenState extends State<BrowserScreen>
     await showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      barrierColor: Colors.black26,
       isScrollControlled: true,
       builder: (ctx) {
         return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(ctx).height * .72,
+          ),
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
           decoration: BoxDecoration(
             color: theme.backgroundCard,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          child: ListView(
+            shrinkWrap: true,
             children: [
               Center(
                 child: Container(
@@ -449,6 +489,15 @@ class _BrowserScreenState extends State<BrowserScreen>
                   setState(() => _findOpen = true);
                 },
               ),
+              if (tabs.activeTab?.isIncognito == false)
+                _MenuRow(
+                  icon: Icons.auto_awesome_rounded,
+                  label: 'Ask Agent',
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    await _openAgent();
+                  },
+                ),
               _MenuRow(
                 icon: LucideIcons.share2,
                 label: 'Share page',
@@ -626,6 +675,12 @@ class _BrowserScreenState extends State<BrowserScreen>
                   await c.stopLoading();
                 },
                 onMenu: _showMenu,
+                onAgent:
+                    active != null &&
+                        !active.isIncognito &&
+                        !_blockedByRestrictions
+                    ? _openAgent
+                    : null,
                 onBookmarkToggle: _toggleBookmark,
                 onHome: () async {
                   final t = tabs.activeTab;
@@ -771,11 +826,13 @@ class _WebViewLayer extends StatefulWidget {
 }
 
 class _WebViewLayerState extends State<_WebViewLayer>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, RouteAware {
   GraniteController? _controller;
   bool _attached = false;
   bool _foreground = true;
   bool _routeVisible = true;
+  PageRoute<dynamic>? _observed;
+  String? _failedUrl;
 
   void _syncActive() {
     _controller?.setActive(widget.active && _foreground && _routeVisible);
@@ -790,12 +847,37 @@ class _WebViewLayerState extends State<_WebViewLayer>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _routeVisible = ModalRoute.isCurrentOf(context) ?? true;
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic> && route != _observed) {
+      browserPageObserver.unsubscribe(this);
+      _observed = route;
+      browserPageObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPushNext() {
+    _routeVisible = false;
+    _syncActive();
+  }
+
+  @override
+  void didPopNext() {
+    _routeVisible = true;
     _syncActive();
   }
 
   GraniteController _ensureController() {
     _controller ??= GraniteController();
+    _controller!.onInterrupted = (url) {
+      if (!mounted) return;
+      setState(() => _failedUrl = url);
+      context.read<TabsController>().update(
+        widget.tab.id,
+        (t) => t.copyWith(isLoading: false, progress: 0),
+      );
+      widget.onFirstPaint?.call(widget.tab.id);
+    };
     _controller!.navigationPolicy = (url) async =>
         mounted && await widget.onWillStart(url);
     _controller!.sitePermission = _requestSitePermission;
@@ -875,6 +957,7 @@ class _WebViewLayerState extends State<_WebViewLayer>
 
   @override
   void dispose() {
+    browserPageObserver.unsubscribe(this);
     WidgetsBinding.instance.removeObserver(this);
     _controller?.dispose();
     super.dispose();
@@ -955,6 +1038,7 @@ class _WebViewLayerState extends State<_WebViewLayer>
             }
           },
           onLoadStart: (url) async {
+            if (_failedUrl != null) setState(() => _failedUrl = null);
             widget.onAttach(widget.tab, controller);
             final tabs = context.read<TabsController>();
             await tabs.update(
@@ -963,22 +1047,23 @@ class _WebViewLayerState extends State<_WebViewLayer>
             );
           },
           onLoadStop: (url) async {
+            if (_failedUrl != null || controller.currentUrl != url) return;
             final tabs = context.read<TabsController>();
             final settings = context.read<SettingsController>();
             final history = context.read<HistoryController>();
             final topSites = context.read<TopSitesController>();
+            final title = controller.currentTitle;
             await tabs.update(
               widget.tab.id,
-              (t) => t.copyWith(url: url, isLoading: false, progress: 100),
+              (t) => t.copyWith(
+                url: url,
+                title: title.isEmpty ? url : title,
+                isLoading: false,
+                progress: 100,
+              ),
             );
+            if (!mounted) return;
             try {
-              final title = controller.currentTitle;
-              if (title.isNotEmpty) {
-                await tabs.update(
-                  widget.tab.id,
-                  (t) => t.copyWith(title: title),
-                );
-              }
               if (!widget.tab.isIncognito &&
                   settings.saveHistory &&
                   url.isNotEmpty &&
@@ -988,7 +1073,7 @@ class _WebViewLayerState extends State<_WebViewLayer>
                 await topSites.add(url);
               }
             } catch (_) {}
-            widget.onFirstPaint?.call(widget.tab.id);
+            if (mounted) widget.onFirstPaint?.call(widget.tab.id);
           },
           onProgressChanged: (p) async {
             final tabs = context.read<TabsController>();
@@ -1012,6 +1097,39 @@ class _WebViewLayerState extends State<_WebViewLayer>
             );
           },
         ),
+        if (_failedUrl != null)
+          Positioned.fill(
+            child: Material(
+              child: Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.cloud_off_outlined, size: 44),
+                      const SizedBox(height: 12),
+                      const Text('Page could not be loaded'),
+                      Text(
+                        Uri.tryParse(_failedUrl!)?.host ?? '',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        onPressed: () => controller.loadUrl(_failedUrl!),
+                        icon: const Icon(Icons.refresh),
+                        label: const Text('Try again'),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(() => _failedUrl = null),
+                        child: const Text('Dismiss'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }

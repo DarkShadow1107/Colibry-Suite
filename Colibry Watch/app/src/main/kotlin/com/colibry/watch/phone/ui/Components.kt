@@ -141,7 +141,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         text.uppercase(),
         modifier = modifier,
         style = MaterialTheme.typography.labelSmall,
-        color = Color.White.copy(alpha = 0.48f),
+        color = Color.White.copy(alpha = 0.70f),
     )
 }
 
@@ -191,7 +191,7 @@ fun PrimaryPill(
             containerColor = Color(suite.primary),
             contentColor = Color(suite.onPrimary),
             disabledContainerColor = Color.White.copy(alpha = 0.08f),
-            disabledContentColor = Color.White.copy(alpha = 0.34f),
+            disabledContentColor = Color.White.copy(alpha = 0.65f),
         ),
     ) {
         if (loading) {

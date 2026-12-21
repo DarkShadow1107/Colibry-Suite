@@ -283,7 +283,7 @@ class _PermissionScreenState extends State<PermissionScreen> {
                     ],
                     const SizedBox(height: 20),
                     Text(
-                      'Files  ·  v0.95 Beta',
+                      'Files  ·  v0.96 Beta',
                       style: GlassTextStyles.labelSmall.copyWith(
                         color: GlassColors.textMuted,
                         fontSize: 10,

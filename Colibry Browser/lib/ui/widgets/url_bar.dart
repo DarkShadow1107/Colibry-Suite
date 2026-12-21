@@ -29,6 +29,7 @@ class UrlBar extends StatefulWidget {
   final VoidCallback onRefresh;
   final VoidCallback onStop;
   final VoidCallback onMenu;
+  final VoidCallback? onAgent;
   final VoidCallback? onBookmarkToggle;
   final VoidCallback? onHome;
 
@@ -49,6 +50,7 @@ class UrlBar extends StatefulWidget {
     required this.onRefresh,
     required this.onStop,
     required this.onMenu,
+    this.onAgent,
     this.onBookmarkToggle,
     this.onHome,
   });
@@ -123,7 +125,9 @@ class _UrlBarState extends State<UrlBar> {
         if (result.length >= 3) break;
         if (!result.contains(entry.url)) result.add(entry.url);
       }
-      for (final bookmark in context.read<BookmarksController>().search(query)) {
+      for (final bookmark in context.read<BookmarksController>().search(
+        query,
+      )) {
         if (result.length >= 4) break;
         if (!result.contains(bookmark.url)) result.add(bookmark.url);
       }
@@ -143,7 +147,9 @@ class _UrlBarState extends State<UrlBar> {
         Uri.parse(engine.suggestionUrlFor(query)),
       );
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      final response = await request.close().timeout(const Duration(seconds: 3));
+      final response = await request.close().timeout(
+        const Duration(seconds: 3),
+      );
       if (response.statusCode != HttpStatus.ok) return;
       final body = await utf8.decoder.bind(response).join();
       if (!mounted || seq != _requestSeq) return;
@@ -220,7 +226,10 @@ class _UrlBarState extends State<UrlBar> {
                   onTap: widget.onForward,
                 ),
               ],
-              if (widget.onHome != null) ...[
+              if (widget.onHome != null &&
+                  !_editing &&
+                  (MediaQuery.sizeOf(context).width >= 375 ||
+                      !widget.canGoForward)) ...[
                 const SizedBox(width: 2),
                 _NavButton(
                   icon: LucideIcons.home,
@@ -323,7 +332,7 @@ class _UrlBarState extends State<UrlBar> {
                 ),
               ),
               const SizedBox(width: 4),
-              if (showBookmarkButton)
+              if (showBookmarkButton && !_editing)
                 _NavButton(
                   icon: LucideIcons.bookmark,
                   color: widget.isBookmarked
@@ -338,7 +347,7 @@ class _UrlBarState extends State<UrlBar> {
                 enabled: true,
                 onTap: widget.isLoading ? widget.onStop : widget.onRefresh,
               ),
-              if (!isWide) ...[
+              if (!isWide && widget.canGoForward && !_editing) ...[
                 const SizedBox(width: 2),
                 _NavButton(
                   icon: LucideIcons.arrowRight,
@@ -346,6 +355,18 @@ class _UrlBarState extends State<UrlBar> {
                   onTap: widget.onForward,
                 ),
               ],
+              if (widget.onAgent != null && !widget.isIncognito && !_editing)
+                IconButton(
+                  tooltip: 'Ask Agent',
+                  onPressed: widget.onAgent,
+                  style: IconButton.styleFrom(
+                    foregroundColor: theme.secondary,
+                    backgroundColor: theme.secondary.withValues(alpha: .16),
+                    minimumSize: const Size.square(40),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 20),
+                ),
               const SizedBox(width: 2),
               _NavButton(
                 icon: LucideIcons.menu,

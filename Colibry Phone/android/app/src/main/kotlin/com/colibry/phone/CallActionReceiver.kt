@@ -4,18 +4,21 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.telecom.Call
-import android.telecom.VideoProfile
 
 class CallActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         try {
+            if (intent.action == MissedCallReceiver.CLEAR) {
+                MissedCallReceiver.clear(context)
+                return
+            }
             val token = intent.data?.takeIf { it.scheme == "colibry-call" }?.schemeSpecificPart ?: return
             val call = CallManager.callForNotification(token) ?: return
             when (intent.action) {
                 "ANSWER_CALL" -> {
-                    if (call.state != Call.STATE_RINGING) return
-                    call.answer(VideoProfile.STATE_AUDIO_ONLY)
-                    if (CallManager.getCurrentCall() === call) bringCallScreenToFront(context, call)
+                    if (CallManager.getCurrentCall() === call && CallManager.answerCall()) {
+                        bringCallScreenToFront(context, call)
+                    }
                 }
                 "DECLINE_CALL" -> {
                     if (call.state == Call.STATE_RINGING) call.reject(false, null)
@@ -34,9 +37,11 @@ class CallActionReceiver : BroadcastReceiver() {
 
     private fun bringCallScreenToFront(context: Context, call: Call) {
         try {
+            val token = CallManager.notificationToken(call) ?: return
             val number = call.details?.handle?.schemeSpecificPart ?: "Unknown"
             val name = call.details?.callerDisplayName ?: number
             context.startActivity(Intent(context, CallActivity::class.java).apply {
+                data = android.net.Uri.fromParts("colibry-call", token, null)
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP
