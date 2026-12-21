@@ -261,6 +261,39 @@ function Assert-ColibryDotsPermissions {
   }
 }
 
+function Assert-ColibryCoderPermissions {
+  param([Parameter(Mandatory)] [string[]]$Badging)
+  if ($Badging -cnotcontains "sdkVersion:'31'") { throw 'Coder requires Android 12.' }
+  foreach ($Line in $Badging) {
+    if ($Line -match "^uses-permission(?:-sdk-\d+)?: name='([^']+)'" -and
+        $Matches[1] -cnotin @('com.colibry.coder.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION',
+                              'com.colibry.browser.permission.CODER_PREVIEW')) {
+      throw "Unexpected Coder permission: $($Matches[1]). The IDE must work offline."
+    }
+  }
+}
+
+function Assert-ColibryCoderAssets {
+  param([Parameter(Mandatory)] [string]$Path)
+  $Archive = [IO.Compression.ZipFile]::OpenRead((Get-Item -LiteralPath $Path).FullName)
+  try {
+    $Required = @('editor/index.html','editor/editor.js','editor/templates.js',
+      'runner/index.html','runner/run.js','runner/web.js','runner/runtime.js','runner/rust.js')
+    $Tools = @('packs.lock','codemirror/lib/codemirror.js','sql.js/dist/sql-wasm.wasm',
+      'pyodide/pyodide.asm.wasm','pyodide/python_stdlib.zip','typescript/lib/typescript.js',
+      'react/umd/react.production.min.js','react-dom/umd/react-dom.production.min.js',
+      'common/decorators/core/controller.decorator.js','reflect-metadata/Reflect.js',
+      'clang-wasm/assets/bin/clang.wasm.gz','java-wasm/dist/teavm/compiler.wasm',
+      'kotlin-wasm/assets/kotlin-compiler-worker.js.wasm.gz.0','go2js/build/go2js-compile.js',
+      'browser_wasi_shim/dist/index.js','wasm-rustc/libraries.json','wasm-rustc/bin/miri.opt.1718474653.wasm.gz',
+      'blazor-wasm/framework/dotnet.js','blazor-wasm/refs.zip','browser-elixir/runtime/wasm/AtomVM.wasm',
+      'dart-wasm/dist/dart/worker.wasm.gz','dart-wasm/dist/flutter/worker.wasm.gz','canvas/canvaskit.wasm')
+    foreach ($Entry in $Required + @($Tools | ForEach-Object { "tools/$_.asset" })) {
+      if (!$Archive.GetEntry("assets/$Entry").Length) { throw "Missing Coder offline asset: $Entry" }
+    }
+  } finally { $Archive.Dispose() }
+}
+
 function Get-ZenithApkMetadata {
   param([Parameter(Mandatory = $true)] [string]$Path)
 
@@ -301,6 +334,10 @@ function Get-ZenithApkMetadata {
   }
   if ($NameMatch.Groups[1].Value -ceq 'com.colibry.dots') {
     Assert-ColibryDotsPermissions -Badging $Badging
+  }
+  if ($NameMatch.Groups[1].Value -ceq 'com.colibry.coder') {
+    Assert-ColibryCoderPermissions -Badging $Badging
+    Assert-ColibryCoderAssets -Path $Path
   }
 
   [pscustomobject]@{

@@ -2,7 +2,7 @@
 
 ## Scope and agreed constraints
 
-The 23 apps in [`apps.json`](apps.json) are active. Audio and Converter are deprecated. Messages has been removed. [Center](Colibry%20Center/) is app 20, Center WearOS is 21, [Agent](Colibry%20Agent/) is 22 and [Dots](Colibry%20Dots/) is 23. Preserve the active apps' numeric selections, Android application IDs, saved preferences, data and release signing identity.
+The 24 apps in [`apps.json`](apps.json) are active. Audio and Converter are deprecated. Messages has been removed. [Center](Colibry%20Center/) is app 20, Center WearOS is 21, [Agent](Colibry%20Agent/) is 22, [Dots](Colibry%20Dots/) is 23 and [Coder](Colibry%20Coder/) is 24. Preserve the active apps' numeric selections, Android application IDs, saved preferences, data and release signing identity.
 
 - Do not run app builds, APK/AAB generation, Gradle builds or installs.
 - Static analysis and focused unit/widget/script tests are allowed.

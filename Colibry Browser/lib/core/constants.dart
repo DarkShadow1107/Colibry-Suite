@@ -3,7 +3,7 @@ import '../models/search_engine.dart';
 class ZenithConstants {
   static const String appName = 'Browser';
   static const String appPackage = 'com.colibry.browser';
-  static const String version = '0.97.0';
+  static const String version = '0.98.0';
 
   // SharedPreferences keys
   static const String kTheme = 'zb_theme';

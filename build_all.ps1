@@ -122,6 +122,15 @@ if ($DesktopSelected) {
 
 # Verify the toolchain each selected app needs. Flutter apps require flutter on
 # PATH; native Kotlin apps require a Gradle wrapper in their android directory.
+if ($Selected.Name -contains 'Coder') {
+  $Python = if ($env:CODER_PYTHON) { $env:CODER_PYTHON } else { 'python' }
+  if (!(Get-Command $Python -CommandType Application -ErrorAction SilentlyContinue)) {
+    throw 'Coder requires Python 3.9+ on PATH or CODER_PYTHON pointing to its executable.'
+  }
+  & $Python -B -c 'import sys; sys.exit(sys.version_info < (3,9))'
+  if ($LASTEXITCODE -ne 0) { throw 'Coder requires Python 3.9 or newer.' }
+  Write-Host 'Coder: Gradle verifies and bundles offline browser tools from tools/packs.lock.' -ForegroundColor Cyan
+}
 $SelectedFlutterApps = @($Selected | Where-Object { -not (Test-ZenithAppIsNative -Path (Join-Path $Root $_.Dir)) })
 $SelectedNativeApps = @($Selected | Where-Object { Test-ZenithAppIsNative -Path (Join-Path $Root $_.Dir) })
 if ($SelectedFlutterApps.Count -gt 0 -and -not (Get-Command flutter -ErrorAction SilentlyContinue)) {

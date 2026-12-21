@@ -1,8 +1,8 @@
 # Colibry Suite
 
-**23 independently versioned apps for Android phones, tablets and Wear OS.** Install a single tool or put several together. [Colibry Center](#center) checks which releases fit your device, shows what changed and hands installation to Android.
+**24 independently versioned apps for Android phones, tablets and Wear OS.** Install a single tool or put several together. [Colibry Center](#center) checks which releases fit your device, shows what changed and hands installation to Android.
 
-[Explore the apps](#explore-the-apps) · [Install](#installation) · [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) · [Planned: Coder](#colibry-coder) · [Archive](#archive) · [Development](#development)
+[Explore the apps](#explore-the-apps) · [Install](#installation) · [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) · [Coder](#coder) · [Archive](#archive) · [Development](#development)
 
 | Where to start | What you can do |
 |---|---|
@@ -14,7 +14,7 @@
 
 ## Explore the apps
 
-Select an icon or name for a feature guide, setup tips, source and release notes. The project numbers match the [build menu](apps.json). **21 phone and tablet entries** and **3 watch entries** represent 23 projects because Watch has a companion on both devices.
+Select an icon or name for a feature guide, setup tips, source and release notes. The project numbers match the [build menu](apps.json). **22 phone and tablet entries** and **3 watch entries** represent 24 projects because Watch has a companion on both devices.
 
 [Start here](#start-here) · [Daily routines](#daily-routines) · [Files and writing](#files-and-writing) · [Communication and entertainment](#communication-and-entertainment) · [On your wrist](#on-your-wrist)
 
@@ -28,9 +28,9 @@ Select an icon or name for a feature guide, setup tips, source and release notes
 | [<img src="branding/generated/Colibry%20Phone.png" width="76" alt="Phone">](#phone) | [<img src="branding/generated/Island.png" width="76" alt="Island">](#island) | [<img src="branding/generated/Colibry%20Gallery.png" width="76" alt="Gallery">](#gallery) | [<img src="branding/generated/Colibry%20Player.png" width="76" alt="Player">](#player) | [<img src="branding/generated/Colibry%20Game%20Center.png" width="76" alt="Game Center">](#game-center) |
 | [Phone](#phone) | [Island](#island) | [Gallery](#gallery) | [Player](#player) | [Game Center](#game-center) |
 
-| [<img src="branding/generated/Colibry%20Watch.png" width="76" alt="Watch">](#watch) | [<img src="branding/generated/Colibry%20Center%20WearOS.png" width="76" alt="Center Wear OS">](#center-wear-os) | [<img src="branding/generated/Colibry%20Files%20WearOS.png" width="76" alt="Files Wear OS">](#files-wear-os) |
-|:---:|:---:|:---:|
-| [Watch](#watch) | [Center Wear OS](#center-wear-os) | [Files Wear OS](#files-wear-os) |
+| [<img src="branding/generated/Colibry%20Coder.png" width="76" alt="Coder">](#coder) | [<img src="branding/generated/Colibry%20Watch.png" width="76" alt="Watch">](#watch) | [<img src="branding/generated/Colibry%20Center%20WearOS.png" width="76" alt="Center Wear OS">](#center-wear-os) | [<img src="branding/generated/Colibry%20Files%20WearOS.png" width="76" alt="Files Wear OS">](#files-wear-os) |
+|:---:|:---:|:---:|:---:|
+| [Coder](#coder) | [Watch](#watch) | [Center Wear OS](#center-wear-os) | [Files Wear OS](#files-wear-os) |
 
 ## Installation
 
@@ -96,6 +96,7 @@ Browser uses Mozilla GeckoView to render sites. Search open tabs by title or URL
 | Area | Controls and behavior |
 |---|---|
 | Navigation | Save bookmarks and start-page shortcuts, find text on a page, request a desktop site and restore regular tabs. |
+| Coder | Open a local website or component from [Coder](#coder) in a private GeckoView window. Inspect the console, reload or stop to return to the editor. |
 | Privacy | Adjust tracker protection, HTTPS-only navigation, site restrictions and JavaScript. Private tabs skip remote search suggestions and page chat. |
 | Downloads | Track progress, cancel a transfer or open the finished file. Files live in Browser's app-specific Downloads folder. A file explicitly saved in private mode remains on disk after the tab closes. |
 | Ask Agent | On a regular HTTPS tab, tap the sparkle beside the address bar. Review the URL and excerpt, ask a question and expand the panel for longer replies. **Temporary chat** keeps the conversation in memory until the panel closes. |
@@ -418,26 +419,26 @@ Browse watch storage, connect to another device or let a phone transfer files to
 
 [Files Wear OS source](Colibry%20Files%20WearOS/) · [Release notes](Colibry%20Files%20WearOS/releases/) · [All apps ↑](#explore-the-apps)
 
-## Planned projects
+## Programming
 
-### Colibry Coder
+### Coder
 
-[<img src="Colibry%20Coder/icon.png" width="88" alt="Open the Colibry Coder plan">](Colibry%20Coder/PLAN.md)
+**24 · Android 12+ · ARM64 · `com.colibry.coder`**
 
-**Plan and artwork only.** Coder is a proposed fully local Android IDE for people looking for a successor to Dcoder. It is outside the 23-app catalog and has no APK yet.
+Coder is an offline IDE for small projects. Try **Field guide** to run SQL, process the results with Python and display them on an interactive website. This first version needs a recent Android System WebView. Android runtime compatibility is pending device testing.
 
-| Planned area | Goal |
+| Area | Features and limits |
 |---|---|
-| Workspaces | Create multi-file projects with several languages, entry points and ordered tasks. A Python script could prepare SQLite data for a website in the same project. |
-| Editor and execution | Edit with phone-friendly shortcuts, run code locally, enter console input and jump from errors to source. Import toolchains and dependencies from local storage for offline use. |
-| Languages | C, C++, Python, C# with .NET, Java, Kotlin, Elixir, Dart with Flutter, Go, Rust, SQL, JavaScript, TypeScript, HTML and CSS. |
-| Web projects | Serve local pages to WebView so JavaScript, modules and interactive controls work. Plan separate tooling for React, Next.js and NestJS, including local backend execution where supported. |
+| Workspace | Create projects from starters or import a folder or ZIP. Edit nested files in tabs, search across files, choose an entry point and review generated files before saving them. |
+| Web | Open sites and components in [Colibry Browser](#browser) 0.98.0+105 or newer, with System WebView as a fallback. Run JS modules, check TypeScript and render React. Next.js pages and NestJS GET controllers have limited client previews without a Node server. |
+| Data | Run Python with sibling imports or inspect SQLite results in a grid. Chain targets in `.colibry/project.json`. |
+| Experimental tools | Browser-based runners for C, C++, Java, Kotlin, C#/.NET, Go, Rust, Elixir, Dart and Flutter web depend on WebView features and available memory. See the compatibility notes for each runner. |
 
-[Read the complete Coder plan](Colibry%20Coder/PLAN.md) · [Vector artwork](Colibry%20Coder/icon.svg) · [All apps ↑](#explore-the-apps)
+[Coder guide and source](Colibry%20Coder/) · [Release notes](Colibry%20Coder/releases/) · [Roadmap](Colibry%20Coder/PLAN.md) · [All apps ↑](#explore-the-apps)
 
 ## Archive
 
-These two earlier projects remain available for reference. They are excluded from Center and the 23-app build menu.
+These two earlier projects remain available for reference. They are excluded from Center and the 24-app build menu.
 
 [<img src="branding/generated/Colibry%20Audio.png" width="60" alt="Audio">](#audio) [<img src="branding/generated/Colibry%20Converter.png" width="60" alt="Converter">](#converter)
 
@@ -463,7 +464,7 @@ These two earlier projects remain available for reference. They are excluded fro
 
 ## Development
 
-The [suite overview](SUITE.md) covers 15 Flutter projects and eight native Android projects. Several Flutter apps also use Kotlin for platform features, including Browser's GeckoView integration and Keyboard's input method.
+The [suite overview](SUITE.md) covers 15 Flutter projects and nine native Android projects. Several Flutter apps also use Kotlin for platform features, including Browser's GeckoView integration and Keyboard's input method.
 
 | Repository area | Purpose |
 |---|---|

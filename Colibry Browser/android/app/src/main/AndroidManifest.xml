@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <permission android:name="com.colibry.browser.permission.CODER_PREVIEW"
+        android:protectionLevel="signature" />
 
     <!-- Internet and network -->
     <uses-permission android:name="com.colibry.agent.permission.PAGE_CHAT" />
@@ -69,6 +71,11 @@
                 <data android:scheme="https" />
             </intent-filter>
         </activity>
+        <activity android:name=".CoderPreviewActivity"
+            android:exported="true" android:permission="com.colibry.browser.permission.CODER_PREVIEW"
+            android:theme="@android:style/Theme.Material.NoActionBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard"
+            android:windowSoftInputMode="adjustResize" />
         <provider android:name=".OpenTabProvider" android:authorities="com.colibry.browser.openpage"
             android:exported="true" android:permission="com.colibry.agent.permission.PAGE_CHAT" />
         <meta-data
@@ -76,6 +83,7 @@
             android:value="2" />
     </application>
     <queries>
+        <package android:name="com.colibry.coder" />
         <package android:name="com.colibry.agent" />
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />

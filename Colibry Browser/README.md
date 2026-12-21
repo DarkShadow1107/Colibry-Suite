@@ -1,4 +1,4 @@
-# Colibry Browser · 0.97.0
+# Colibry Browser · 0.98.0
 
 Colibry Browser is a Flutter browser UI backed on Android by Mozilla GeckoView. Its Kotlin platform view hosts a Gecko runtime/session for each retained tab; Granite is the in-development name of the bridge, not a second rendering engine yet.
 
@@ -45,6 +45,16 @@ The reader extracts the title, rendered text and table cells from the main
 document on request. It excludes form controls, editable regions and embedded
 frames. Check the preview: visible account details and private text can still
 appear. Cookies and browser storage are never sent to Agent.
+
+## Coder previews
+
+With the same signing certificate, Coder can open a private GeckoView session in
+Browser. The preview activity accepts a read-only grant for one temporary archive
+from Coder. It checks the caller and signature and serves the files from memory
+on `127.0.0.1` with a random port and a fresh, unpredictable `.localhost` host.
+Only same-site requests are allowed. The session has no normal tab, downloads,
+page sharing or history entry. Stop or leave the foreground to close the session
+and listener. The console records a bounded number of local page messages.
 
 ## Engine and settings limits
 

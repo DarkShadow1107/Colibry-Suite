@@ -1,7 +1,7 @@
 name: colibry_center
 description: Manage Colibry apps and signed GitHub releases.
 publish_to: none
-version: 0.97.0+101
+version: 0.98.0+102
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:

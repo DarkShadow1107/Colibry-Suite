@@ -2,9 +2,9 @@
 
 <img src="icon.png" alt="Colibry Coder: code brackets around a Run button" width="112">
 
-**Status: design proposal only.** This folder contains a plan and [original vector artwork](icon.svg). No IDE, compiler packs, APK, package registration or release is included.
+**Status: initial implementation, 0.1.0+1.** See the [guide and compatibility table](README.md) for what works in the browser fixtures, what is experimental and what remains. This roadmap describes the intended full IDE. Its acceptance criteria still require Android testing.
 
-Colibry Coder is a proposed Android IDE for people who used Dcoder to write and run code on their phones. A student should be able to open a project on a train, fix a Python script, query a local database and test a web page in airplane mode. The same project should still work if a hosted service disappears.
+Colibry Coder is an Android IDE for people who used Dcoder to write and run code on their phones. A student should be able to open a project on a train, fix a Python script, query a local database and test a web page in airplane mode. The same project should still work if a hosted service disappears.
 
 [Workflow](#the-first-ten-minutes) · [Projects](#one-project-many-technologies) · [Language support](#language-and-framework-plan) · [Preview](#local-web-preview) · [Runtime design](#running-code-on-android) · [Delivery](#delivery-and-acceptance)
 
@@ -18,7 +18,7 @@ Colibry Coder is a proposed Android IDE for people who used Dcoder to write and 
 | Keep work portable | Use ordinary source files and standard manifests. Export a folder or ZIP that another editor can open. Make Coder-specific settings optional and readable. |
 | Respect device limits | Show installed size, space needed for unpacking, CPU compatibility and peak memory estimates before installing a pack. Removing one preserves projects and explains which targets will stop working. |
 
-Proposed starting point: Android 12+ on ARM64 phones and tablets, with Kotlin and Jetpack Compose for the app. Validate minimum hardware on real devices before committing to a support matrix. Coder must work independently of Colibry Desktop, Agent, a PC and Google Play services.
+The first version targets Android 12+ on ARM64 phones and tablets. It uses Kotlin activities, CodeMirror and bundled browser tools. Validate minimum hardware on real devices before committing to a support matrix. Coder must work independently of Colibry Desktop, Agent, a PC and Google Play services.
 
 ## The first ten minutes
 
@@ -109,13 +109,13 @@ All rows are **planned capabilities**. Highlighting, diagnostics, compiling, run
 
 ## Local web preview
 
-The first web target is a small static HTTP server and a real browser view. The server sends files. **WebView runs the page's JavaScript**, including DOM events, modules, timers and same-origin requests. A server-side framework needs its own runtime.
+Colibry Browser is the preferred web preview. It owns a private GeckoView session and a per-preview loopback server. Coder itself has no internet permission and supports a standalone System WebView preview through an in-process request handler. The browser runs DOM events, modules, timers and same-origin requests. A server-side framework needs its own runtime.
 
 | Step | Behavior |
 |---|---|
 | Start | On **Run**, snapshot the chosen public directory. Bind a trusted server to `127.0.0.1` on an OS-assigned port for that run only. Show the active target, refresh and Stop. Never listen on Wi-Fi or expose an entire workspace. |
 | Serve | Support `GET` and `HEAD`, `index.html`, nested routes, query strings, correct MIME types and UTF-8. Include CSS, JS modules, JSON, fonts, SVG, images and WASM. Return real `404` and `405` responses. Offer explicit SPA fallback for HTML navigation only. |
-| Isolate | Use a fresh virtual HTTPS origin per run in WebView. A trusted request handler forwards allowed paths to the loopback server with a private per-run credential. Refuse unauthenticated local clients. Keep the credential outside page URLs and logs. |
+| Isolate | Browser verifies the signing certificate and calling package. Each preview has a fresh random `.localhost` host and port, with host and origin checks. The System WebView fallback uses a fresh virtual HTTPS origin without a socket. |
 | Render | Show the full page with navigation, back, reload, portrait/landscape sizes and a full-screen option. Keep the same origin across reloads in one run so relative paths, absolute asset paths and `fetch()` agree. |
 | Inspect | Collect console messages, script errors, missing files and request status with filename and line links. Map bundled traces to the original source when source maps exist. Limit log size. |
 | Update | Debounce saves, rebuild affected assets, then refresh after a successful write. Preserve the last working page on a build error. Offer manual reload for forms and stateful examples. |
@@ -155,6 +155,6 @@ Treat imported projects, dependency scripts and compiler plugins as untrusted. P
 | 5 · Additional runtimes | C#/.NET, Elixir, Dart and Flutter web | Pass each pack's example without external downloads. Show precise capability limits on unsupported devices. |
 | 6 · Local backend | Node compatibility, Next.js export and server modes, NestJS and a React client | Load a page backed by a local API, verify routing and shutdown, and prove no listener or worker survives Stop. |
 
-Before any beta, test a fresh offline install, low storage, large workspaces, hostile archives, missing packages, infinite loops, excessive output, rotation, process death, USB keyboards, screen readers and heat. Publish measured device requirements and a per-pack compatibility table. Register Coder with the suite only after a working release is separately approved.
+Before any beta, test a fresh offline install, low storage, large workspaces, hostile archives, missing packages, infinite loops, excessive output, rotation, process death, USB keyboards, screen readers and heat. Publish measured device requirements and a per-pack compatibility table. Coder is registered as app 24. Publication is a separate step.
 
 [Back to Colibry Suite](../README.md)

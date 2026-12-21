@@ -2,15 +2,27 @@
 
 **`build_all.ps1` publishes by default** to the public
 [Colibry-Suite releases](https://github.com/DarkShadow1107/Colibry-Suite/releases).
-`apps.json` lists apps 1–23, including Center at 20, Center WearOS at 21, Agent at 22 and Dots at 23. Audio and Converter are deprecated.
+`apps.json` lists apps 1–24, including Center at 20, Center WearOS at 21, Agent at 22, Dots at 23 and Coder at 24. Audio and Converter are deprecated.
 
-Dots `0.2.0+2` and Android Center `0.97.0+101` can be built together with
+Coder `0.1.0+1`, Android Center `0.98.0+102` and Browser `0.98.0+105` use
+selection `16,20,24`. Sign Coder and Browser with the same certificate to
+enable the private GeckoView preview. Also check standalone operation with
+Browser absent and under **Settings → Preview → System WebView**.
+Coder produces `Colibry-Coder-arm64-v8a.apk` only. Python 3.9+ (`python` or
+`CODER_PYTHON`) is required. Gradle stages verified compiler assets from the
+[pinned sources](Colibry%20Coder/tools/packs.lock). Allow space for the tool
+archives and extracted assets. See the [Coder guide](Colibry%20Coder/README.md)
+for cache locations, offline operation, licensing and device checks before
+publication. The release checker rejects unexpected permissions or missing
+compiler payloads. Include Android Center for first discovery.
+
+Dots `0.2.0+2` and Android Center `0.98.0+102` can be built together with
 `./build_all.ps1 -Selection '20,23' -LocalOnly`. The phone catalog uses
 `Colibry-Dots-arm64-v8a.apk`. Include the updated Android Center with the
 first Dots publication after the [passenger safety checks](Colibry%20Dots/PLAN.md)
 and foreground service policy review. The Wear OS library stays unchanged.
 
-Browser `0.97.0+104` and Agent `0.73.0+82` require matching signing certificates for Ask Agent and open-tab reading. Page chat requires Omni. The Browser IPC minimum remains Agent build 81.
+Browser `0.98.0+105` and Agent `0.73.0+82` require matching signing certificates for Ask Agent and open-tab reading. Page chat requires Omni. The Browser IPC minimum remains Agent build 81.
 Watch `0.96.1+101` uses the same version for the companion, receiver and face APKs.
 Agent produces only `Colibry-Agent-arm64-v8a.apk`.
 Phone is at `0.96.3+103` and produces `Colibry-Phone-arm64-v8a.apk`.
@@ -181,7 +193,7 @@ collection.
 | --- | --- |
 | Android 7.0 (API 24) | Phone, Player, Game Center |
 | Android 8.0 (API 26) | Calendar, Calculator, Clock, Files, Gallery, Notes, PDF, Weather, Password Manager, Island, Center, Watch (phone), Health, Browser |
-| Android 12 (API 31) | Agent, Dots |
+| Android 12 (API 31) | Agent, Dots, Coder |
 | Android 14 (API 34) | Desktop |
 
 Android 14 is the minimum for the complete suite. Island's camera-cutout

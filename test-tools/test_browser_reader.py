@@ -51,8 +51,9 @@ class BrowserIntegration(unittest.TestCase):
         for term in ("startActivity", "loadUri(", "getCookies", "evaluateJavascript"):
             self.assertNotIn(term, share + provider)
         self.assertIn("if (privateMode) null else PageReader", (src / "granite/GranitePlatformView.kt").read_text())
-        self.assertIn("0.97.0+104", (BROWSER / "pubspec.yaml").read_text())
-        self.assertIn("0.97.0", (BROWSER / "lib/core/constants.dart").read_text(encoding="utf-8"))
+        self.assertIn("0.98.0+105", (BROWSER / "pubspec.yaml").read_text())
+        self.assertIn("0.98.0", (BROWSER / "lib/core/constants.dart").read_text(encoding="utf-8"))
+        self.assertTrue((BROWSER / "releases/0.98.0+105.md").is_file())
         self.assertIn("versionCode >= 81", share)
         self.assertTrue((BROWSER / "releases/0.97.0+104.md").is_file())
         self.assertTrue((BROWSER / "releases/0.96.3+103.md").is_file())

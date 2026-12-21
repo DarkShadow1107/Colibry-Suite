@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Coder</title>
+<link rel="stylesheet" href="/_tools/codemirror/lib/codemirror.css">
+<link rel="stylesheet" href="/_tools/codemirror/addon/fold/foldgutter.css">
+<link rel="stylesheet" href="/_tools/codemirror/addon/hint/show-hint.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="home">
+  <header><span class="logo">&lt;▶&gt;</span><strong>Coder</strong><span class="grow"></span><button class="settings">Settings</button></header>
+  <section class="intro">
+    <small>ON THIS DEVICE</small>
+    <h1>Projects</h1>
+    <div class="row"><button id="new" class="primary">＋ New project</button><button id="import">Import</button></div>
+  </section>
+  <section><input type="search" id="filter" placeholder="Find a project" aria-label="Find a project"><div id="projects"></div></section>
+</main>
+<main id="work" hidden>
+  <header>
+    <button id="homeButton" aria-label="Projects">‹</button><strong id="projectName"></strong>
+    <span class="grow"></span><button id="tools" aria-label="Project menu">•••</button>
+    <button id="run" class="primary">▶ Run</button>
+  </header>
+  <div class="row target"><button id="filesButton">Files</button><select id="target" aria-label="Run target"></select><button id="input">Input</button></div>
+  <div id="deck">
+    <aside id="files"><div class="row"><strong class="grow">Explorer</strong><button id="add">＋ File</button></div><div id="tree"></div></aside>
+    <div id="column">
+      <nav id="tabs" aria-label="Open files"></nav>
+      <div id="source"></div>
+      <footer><span id="position"></span><span id="saved" class="grow"></span><button id="search">Find</button><button id="fileMenu">File ⋮</button></footer>
+      <nav id="keys" aria-label="Editing shortcuts"></nav>
+    </div>
+  </div>
+</main>
+<dialog id="sheet"><div class="row"><h2 class="grow" id="title"></h2><button id="close" aria-label="Close">✕</button></div><div id="body"></div></dialog>
+<div role="status" id="notice" hidden></div>
+<script src="/_tools/codemirror/lib/codemirror.js"></script>
+<script src="/_tools/codemirror/addon/mode/simple.js"></script>
+<script src="templates.js"></script>
+<script src="editor.js"></script>
+</body></html>

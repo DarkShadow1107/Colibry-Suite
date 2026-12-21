@@ -48,7 +48,7 @@ Each row uses the official launcher artwork, short name, current version, availa
 
 ## 3. Catalog coverage and device handling
 
-Android Center lists 21 phone and tablet apps, including itself, Agent and Dots. Wear OS Center lists only the watch builds of Watch, Files and Center.
+Android Center lists 22 phone and tablet apps, including itself, Agent, Dots and Coder. Wear OS Center lists only the watch builds of Watch, Files and Center.
 
 - Use the exact Android package ID and device target as identity. Names, build numbers and filenames are presentation or release details. Query only the known suite packages through Android package visibility declarations.
 - Keep each client's offline registry and signed catalog entries specific to its device. Watch shares an Android ID between its two builds.

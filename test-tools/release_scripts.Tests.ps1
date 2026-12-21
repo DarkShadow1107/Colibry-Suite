@@ -124,19 +124,22 @@ Describe 'Independent beta releases' {
     $Pub = $Key.ExportParameters($false)
     Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) 6>$null
     $Calls[0] | Should Be 'draft'
-    $Calls.Count | Should Be 27
+    $Calls.Count | Should Be 28
     $Calls[-2] | Should Be 'colibry-catalog.json'
     $Calls[-1] | Should Be 'publish'
     $Key = [Security.Cryptography.RSA]::Create()
     $Key.ImportParameters($Pub)
     $Catalog = Read-ColibryCatalog (Get-Content "$Dist/colibry-catalog.json" -Raw | ConvertFrom-Json) $Key 'beta-1'
     $Key.Dispose()
-    $Catalog.apps.Count | Should Be 21
-    $Catalog.apps[-2].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
-    $Catalog.apps[-2].versionName | Should Be $Versions['Agent'].Name
-    $Catalog.apps[-1].asset | Should Be 'Colibry-Dots-arm64-v8a.apk'
-    $Catalog.apps[-1].versionName | Should Be $Versions['Dots'].Name
-    $Catalog.apps[-1].packageName | Should Be 'com.colibry.dots'
+    $Catalog.apps.Count | Should Be 22
+    $Catalog.apps[-3].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
+    $Catalog.apps[-3].versionName | Should Be $Versions['Agent'].Name
+    $Catalog.apps[-2].asset | Should Be 'Colibry-Dots-arm64-v8a.apk'
+    $Catalog.apps[-2].versionName | Should Be $Versions['Dots'].Name
+    $Catalog.apps[-2].packageName | Should Be 'com.colibry.dots'
+    $Catalog.apps[-1].asset | Should Be 'Colibry-Coder-arm64-v8a.apk'
+    $Catalog.apps[-1].versionName | Should Be $Versions['Coder'].Name
+    $Catalog.apps[-1].packageName | Should Be 'com.colibry.coder'
     $Catalog.apps[14].asset | Should Be 'Colibry-Watch-arm64-v8a.apk'
     $Catalog.wearApps.Count | Should Be 3
     $Catalog.wearApps[0].asset | Should Be 'Colibry-Watch-wear-armeabi-v7a.apk'
@@ -170,12 +173,28 @@ Describe 'Registry-driven app selection' {
       $Failure | Should Match 'approved offline ride permissions'
     }
   }
+  It 'rejects network permissions and missing runtime assets in Coder' {
+    $Lines = @("sdkVersion:'31'", "uses-permission: name='com.colibry.coder.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'",
+               "uses-permission: name='com.colibry.browser.permission.CODER_PREVIEW'")
+    Assert-ColibryCoderPermissions $Lines
+    foreach ($Permission in @("uses-permission: name='android.permission.INTERNET'",
+                              "uses-permission-sdk-23: name='android.permission.CAMERA'")) {
+      $Failure = ''
+      try { Assert-ColibryCoderPermissions ($Lines + $Permission) } catch { $Failure = $_.Exception.Message }
+      $Failure | Should Match 'Unexpected Coder permission'
+    }
+    $Fixture = Join-Path $TestDrive 'incomplete.zip'
+    [IO.Compression.ZipFile]::Open($Fixture, 'Create').Dispose()
+    $Failure = ''
+    try { Assert-ColibryCoderAssets $Fixture } catch { $Failure = $_.Exception.Message }
+    $Failure | Should Match 'Missing Coder offline asset'
+  }
   It 'includes every app without changing existing numeric selections' {
-    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 23
+    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 24
     @(Resolve-ZenithApps -Apps $Apps -Selection '20')[0].Name | Should Be 'Center'
     @(Resolve-ZenithApps -Apps $Apps -Selection '13')[0].Name | Should Be 'Desktop'
     @(Resolve-ZenithApps -Apps $Apps -Selection 'Weather,Island').Count | Should Be 2
-    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 23
+    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 24
     @(Resolve-ZenithApps -Apps $Apps -Selection '21')[0].Name | Should Be 'Center-WearOS'
     $Agent = @(Resolve-ZenithApps -Apps $Apps -Selection '22')[0]
     $Agent.Name | Should Be 'Agent'
@@ -185,7 +204,12 @@ Describe 'Registry-driven app selection' {
     $Dots.Name | Should Be 'Dots'
     $Dots.Type | Should Be 'native'
     (Get-ColibryApks $Dots).Name | Should Be 'Colibry-Dots-arm64-v8a.apk'
-    foreach ($Name in @('Audio', 'Converter', 'Messages', '24')) {
+    $Coder = @(Resolve-ZenithApps -Apps $Apps -Selection '24')[0]
+    $Coder.Name | Should Be 'Coder'
+    $Coder.Type | Should Be 'native'
+    @(Get-ColibryApks $Coder @('armeabi-v7a','arm64-v8a','x86_64')).Count | Should Be 1
+    (Get-ColibryApks $Coder).Name | Should Be 'Colibry-Coder-arm64-v8a.apk'
+    foreach ($Name in @('Audio', 'Converter', 'Messages', '25')) {
       $Rejected = $false
       try { $null = Resolve-ZenithApps -Apps $Apps -Selection $Name -ErrorAction Stop }
       catch { $Rejected = $true }
