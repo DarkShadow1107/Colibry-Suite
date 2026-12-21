@@ -1,14 +1,22 @@
 # Colibry Suite
 
-**23 apps for Android phones, tablets and Wear OS.** Pick the tools you need, install them individually and keep them up to date through [Colibry Center](#center).
+**23 independently versioned apps for Android phones, tablets and Wear OS.** Install a single tool or put several together. [Colibry Center](#center) checks which releases fit your device, shows what changed and hands installation to Android.
 
-Use Browser and Agent together to ask questions about a page, move files between devices, or choose a watch face on your phone and send it to your wrist. The apps share a visual style, with rounded surfaces, the Outfit typeface and five color themes. Each app has its own release schedule.
+[Explore the apps](#explore-the-apps) · [Install](#installation) · [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) · [Planned: Coder](#colibry-coder) · [Archive](#archive) · [Development](#development)
 
-[Get the latest betas](https://github.com/DarkShadow1107/Colibry-Suite/releases) · [Installation](#installation) · [Icon gallery](branding/) · [Developer guide](#development)
+| Where to start | What you can do |
+|---|---|
+| [Browser](#browser) + [Agent](#agent) | Read a page, review the excerpt you want to share and ask follow-up questions on your phone with a local model. |
+| [Notes](#notes) + [PDF](#pdf) | Capture a checklist or a sketch, export a document, then open the PDF to annotate it and share a copy. |
+| [Files](#files) + [Files Wear OS](#files-wear-os) | Start the watch's FTP server and connect from the phone to move media over trusted Wi-Fi. |
+| [Watch](#watch) + [Center Wear OS](#center-wear-os) | Install the receiver on your watch, pick a design and palette on your phone, and send the face to your wrist. |
+| [Calendar](#calendar) + [Clock](#clock) + [Weather](#weather) | Plan a trip, compare the time at your destination and check the hourly forecast before leaving. |
 
 ## Explore the apps
 
-Select an icon or name to jump to its description and source folder.
+Select an icon or name for a feature guide, setup tips, source and release notes. The project numbers match the [build menu](apps.json). **21 phone and tablet entries** and **3 watch entries** represent 23 projects because Watch has a companion on both devices.
+
+[Start here](#start-here) · [Daily routines](#daily-routines) · [Files and writing](#files-and-writing) · [Communication and entertainment](#communication-and-entertainment) · [On your wrist](#on-your-wrist)
 
 | [<img src="branding/generated/Colibry%20Center.png" width="76" alt="Center">](#center) | [<img src="branding/generated/Colibry%20Agent.png" width="76" alt="Agent">](#agent) | [<img src="branding/generated/Colibry%20Browser.png" width="76" alt="Browser">](#browser) | [<img src="branding/generated/Colibry%20Desktop.png" width="76" alt="Desktop">](#desktop) | [<img src="branding/generated/Colibry%20Dots.png" width="76" alt="Dots">](#dots) |
 |:---:|:---:|:---:|:---:|:---:|
@@ -26,161 +34,406 @@ Select an icon or name to jump to its description and source folder.
 
 ## Installation
 
-1. Open [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) and find the newest release containing **Center**. A partial release may contain only a few updated apps.
-2. On an ARM64 phone or tablet running Android 8 or later, install `Colibry-Center-arm64-v8a.apk`. On a compatible watch, use `Colibry-Center-WearOS-armeabi-v7a.apk`.
-3. Open Center, check for updates and choose an app. Center verifies the signed catalog and APK, then Android asks you to confirm installation. An app marked **No published beta yet** is listed for discovery until its first compatible release.
+1. Open [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases), expand **Assets** and find the newest release containing the Center package for your device. A partial release may contain only a few updated apps.
+2. Install the APK on the intended device. If Android asks, allow installs from the app opening the download. For subsequent installations through Center, grant that permission to Center itself.
+3. Open Center and select **Check for updates**. Choose an app, read its notes and confirm the Android installer prompt. Center verifies the signed catalog and the downloaded APK.
 
-Android requirements vary. Agent and Dots need Android 12 or later; Desktop needs Android 14. See the [compatibility table](RELEASE.md#android-compatibility). If you are migrating from an older package ID, restore items from Trash and export your data before removing the old app.
+| Device | First download | Check before installing |
+|---|---|---|
+| Android phone or tablet | `Colibry-Center-arm64-v8a.apk` | Android 8+ and an ARM64 Android installation. Individual apps can require a newer OS, extra storage or specific hardware. |
+| Wear OS watch | `Colibry-Center-WearOS-armeabi-v7a.apk` | API 30+, support for the published ABI and a system package installer. See the [watch setup guide](Colibry%20Center%20WearOS/README.md). |
+| Single app | Its device-specific APK from the same repository | Check the package, minimum OS and processor architecture. Phone and watch builds serve different devices. |
+
+**Reading the catalog:** The bundled library can show projects before their first compatible beta. **No published beta yet** means installation is pending. Source and per-app notes can be newer than public downloads. Use the version offered by Center or the actual release assets to determine availability.
+
+**Keeping data:** Update over the existing installation when the package and signer match. If migrating from an older package ID, restore items from Trash and export important data before removing the old app. Check the [compatibility table](RELEASE.md#android-compatibility) for platform requirements.
 
 ## Start here
 
 ### Center
 
-Browse the phone and tablet library, see what changed and install updates individually or in a batch. Center can check daily, update itself and clear downloaded APKs after installation.
+**20 · Android 8+ · `com.colibry.center`**
 
-[Center source](Colibry%20Center/) · [All apps ↑](#explore-the-apps)
+Use Center as the phone and tablet library. Open it to see which apps are installed, what needs updating and which releases your device can run.
+
+| Task | How it works |
+|---|---|
+| Find an app | Search the bundled library and open an entry to compare installed and available versions, download size and release notes. |
+| Update several apps | **Update all** queues the work. Confirm each installation in Android. Center handles its own update last. |
+| Manage downloads | Restrict downloads to Wi-Fi, retry interrupted work and clear cached APKs from Settings. Clearing downloads leaves installed apps in place. |
+| Stay current | Enable daily checks and notifications, or check manually. A fresh catalog and new packages require a connection. |
+
+[Center source](Colibry%20Center/) · [Release notes](Colibry%20Center/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Agent
 
-Chat, work with documents or talk to an on-device assistant. Download the local models you want once, then use them offline. The Omni model also supports questions about pages shared from Browser. Requires ARM64.
+**22 · Android 12+ · ARM64 · `com.colibry.agent`**
 
-[Agent source and model guide](Colibry%20Agent/) · [All apps ↑](#explore-the-apps)
+Agent runs models on your phone. In **Models**, review the license and download just the pack you need. The project targets 8 GB RAM and 10 GB free internal storage for setup. For voice and vision, 12 GB RAM is recommended.
+
+| Model pack | Download | Choose it for |
+|---|---:|---|
+| LFM 3 1.7B | 1.10 GB | Text conversations and questions about documents |
+| LFM 3 Audio 2B | 1.27 GB | Speech, audio files and text |
+| LFM 3 Omni 2B | 1.39 GB | Images, speech, text and [Browser page chat](#browser) |
+
+| Workspace | What to try |
+|---|---|
+| Chat and Work | Compare CSV data, search project files or review a proposed calendar, message or share action before continuing. |
+| Live | Use a speech-capable pack for voice conversations. Audio and Omni include their speech components. |
+| Context & device | Choose a context size per model or leave it on Auto. The prompt, attachments, previous turns and reply share that space. On supported Snapdragon devices, compare CPU and Adreno performance. |
+
+Installed models can answer offline. Model downloads and requests to outside services, such as a web search, need connectivity. Review generated answers and proposed actions before using them.
+
+[Agent source and model guide](Colibry%20Agent/) · [Release notes](Colibry%20Agent/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Browser
 
-Browse with GeckoView, organize tabs and downloads, and manage tracker protection. Use **Ask Agent** to discuss the current page with a compatible installation of Agent.
+**16 · Android 8+ · `com.colibry.browser`**
 
-[Browser source](Colibry%20Browser/) · [All apps ↑](#explore-the-apps)
+Browser uses Mozilla GeckoView to render sites. Search open tabs by title or URL, switch between regular and private sessions, and choose Google, Bing or DuckDuckGo for address-bar searches.
+
+| Area | Controls and behavior |
+|---|---|
+| Navigation | Save bookmarks and start-page shortcuts, find text on a page, request a desktop site and restore regular tabs. |
+| Privacy | Adjust tracker protection, HTTPS-only navigation, site restrictions and JavaScript. Private tabs skip remote search suggestions and page chat. |
+| Downloads | Track progress, cancel a transfer or open the finished file. Files live in Browser's app-specific Downloads folder. A file explicitly saved in private mode remains on disk after the tab closes. |
+| Ask Agent | On a regular HTTPS tab, tap the sparkle beside the address bar. Review the URL and excerpt, ask a question and expand the panel for longer replies. **Temporary chat** keeps the conversation in memory until the panel closes. |
+
+For page chat, install Agent 0.72.0 or later with the same signing certificate, download **LFM 3 Omni 2B** and enable **Read a link** and **Browser-assisted reading** in Agent.
+
+[Browser source](Colibry%20Browser/) · [Release notes](Colibry%20Browser/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Desktop
 
-Connect an external display for a separate workspace or share your screen with explicit permission. The ARM64 build also includes a Fedora environment for Linux tools and graphical apps.
+**13 · Android 14+ · `com.colibry.desktop`**
 
-[Desktop source](Colibry%20Desktop/) · [All apps ↑](#explore-the-apps)
+Use an external monitor as a workspace while the phone remains available for controls. First check whether Android lists the monitor as a separate presentation display. Some wireless receivers support mirroring only.
+
+| Area | What to expect |
+|---|---|
+| Connection | Choose a supported wired or wireless display. Screen capture for casting requires explicit consent. |
+| Launcher | Search by app or package name. Prefix matches appear first; press Enter to launch the first result. |
+| Linux desktop | On ARM64, **Install Fedora** downloads the base system and Xfce. Allow at least 6 GB of free space. Start the session on the selected monitor. |
+| Input and recovery | Use the phone as a touchpad to click, drag and scroll. Keyboard and mouse support depends on Android's input routing. Stop from the notification and export guest files before removing a runtime. |
+
+[Desktop source](Colibry%20Desktop/) · [Display setup](Colibry%20Desktop/DESKTOP.md) · [Release notes](Colibry%20Desktop/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Dots
 
-Two dotted paths along the screen edges bend into turns and respond to acceleration and braking. Start a ride manually, pause when you like and stop when you arrive. Dots works offline with Android’s built-in motion sensors. Try the simulation without granting permissions.
+**23 · Android 12+ · `com.colibry.dots`**
+
+Two dotted paths follow the screen edges while a passenger reads. The upper dots bend left or right into a turn, the lower dots move less and both paths straighten as motion settles. Acceleration moves the paths down; braking moves them up.
 
 **For passengers only. Never use while driving.** If you feel worse, stop the dots, put your phone down and look outside.
 
-[Dots guide and source](Colibry%20Dots/) · [All apps ↑](#explore-the-apps)
+| Step | What to do |
+|---|---|
+| Preview | Compare still dots, a simulated ride and live sensors without granting overlay access. Adjust strength, size, spacing, contrast, opacity and idle fading. |
+| Start | Allow **Display over other apps** and **Ride controls** notifications. Confirm you are a passenger, face forward and hold the phone steady for two seconds. |
+| During a ride | Pause, resume, recenter or stop. The Quick Settings tile stops an active ride or opens the passenger check. Rides and pauses have no preset time limit. |
+| Privacy and safety | Each ride starts manually. The phone processes motion in memory without GPS, Google Play services or a ride history. Locking the phone or severe heat suspends the cues. |
+
+[Dots guide and source](Colibry%20Dots/) · [Release notes](Colibry%20Dots/releases/) · [All apps ↑](#explore-the-apps)
 
 ## Daily routines
 
 ### Calendar
 
-Plan a day, scan the week or move between months. Set up repeating events for regular commitments and keep upcoming plans visible with a home screen widget.
+**01 · Android 8+ · `com.colibry.calendar`**
 
-[Calendar source](Colibry%20Calendar/) · [All apps ↑](#explore-the-apps)
+Use the month grid to choose a date, switch to the hourly timeline to find an opening and check the agenda for what comes next.
+
+| Area | Features |
+|---|---|
+| Views | Day, week, month and agenda layouts cover everything from overlapping appointments to a list of upcoming events. |
+| Event details | Record a title, description and location. Use colors and categories to distinguish work, family and personal plans. |
+| Repetition | Choose daily, weekly, monthly, yearly or custom recurrence. Set a reminder ahead of the event and allow notifications for alerts. |
+| At a glance | Show ISO week numbers in month view, switch to 24-hour time or add a home screen widget for upcoming events and tasks. |
+
+[Calendar source](Colibry%20Calendar/) · [Release notes](Colibry%20Calendar/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Clock
 
-Set alarms, compare local times around the world, time a task with the stopwatch or start a countdown.
+**03 · Android 8+ · `com.colibry.clock`**
 
-[Clock source](Colibry%20Clock/) · [All apps ↑](#explore-the-apps)
+Set a weekday wake-up schedule, check a colleague's local time or compare laps from a training session.
+
+| Tool | Features |
+|---|---|
+| Alarms | Name an alarm, select repeat days and set snooze behavior. Check Android's alarm and notification settings if alerts are blocked. |
+| World clock | Search cities and compare times across time zones with daylight-saving adjustments. Choose an analog or digital display. |
+| Timer | Start a countdown and follow the circular progress indicator to see how much time remains. |
+| Stopwatch | Record individual laps while the overall elapsed time continues. |
+
+[Clock source](Colibry%20Clock/) · [Release notes](Colibry%20Clock/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Calculator
 
-Switch between standard and scientific calculations. Revisit earlier results in history or use the conversion tools for units and currencies.
+**02 · Android 8+ · `com.colibry.calculator`**
 
-[Calculator source](Colibry%20Calculator/) · [All apps ↑](#explore-the-apps)
+Preview an expression as you type, recall a value from memory and return to earlier calculations in saved history.
+
+| Mode | Tools |
+|---|---|
+| Standard and scientific | Arithmetic, memory controls, trigonometry, logarithms and powers |
+| Mathematics | Equation solving, function graphs, statistics, matrices and complex numbers |
+| Programming | Number-base conversions and programmer calculations |
+| Everyday calculators | Dates, age, loan payments, tips and BMI |
+| Conversion | Convert units locally. Currency conversion fetches exchange rates online and caches recent results. Check the rate timestamp before relying on it. |
+
+[Calculator source](Colibry%20Calculator/) · [Release notes](Colibry%20Calculator/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Weather
 
-Compare forecasts across cities, check air quality and warnings, and explore weather maps. Animated scenes reflect the conditions; widgets bring the forecast to your home screen.
+**09 · Android 8+ · `com.colibry.weather`**
 
-[Weather source](Colibry%20Weather/) · [All apps ↑](#explore-the-apps)
+Save cities you visit regularly or use the device location. Compare the next few hours with the longer forecast before choosing when to head out.
+
+| View | What it shows |
+|---|---|
+| Current conditions | Temperature, humidity, wind and UV index against an animated scene that reflects the weather |
+| Forecast | Hourly changes, a precipitation chart and daily highs and lows |
+| Local context | Air quality, weather warnings, a wind compass, sunrise and sunset times, and the moon phase |
+| Home screen and offline use | Widgets show forecast information. When a refresh fails, the app labels the saved forecast. New data needs a connection. |
+
+[Weather source](Colibry%20Weather/) · [Release notes](Colibry%20Weather/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Health
 
-Bring activity, sleep, nutrition and other wellness logs together. Connect to Health Connect if you want to synchronize supported data with other apps.
+**19 · Android 8+ · `com.colibry.health`**
 
-[Health source](Colibry%20Health/) · [All apps ↑](#explore-the-apps)
+Review daily activity, record a workout and track habits in a local journal. The dashboard brings steps, distance, active minutes and goal streaks together.
+
+| Area | What you can track |
+|---|---|
+| Activity | Compare step counts over 14 days. Record running, walking, cycling, strength, yoga or swimming sessions. Outdoor distance can use GPS with permission. |
+| Wellness | Log sleep, weight, body measurements and cycles. Add heart-rate readings manually or use compatible hardware. Follow guided breathing patterns. |
+| Nutrition | Record meals, water, calories and protein, carbohydrate and fat totals. |
+| Health Connect | Grant read access by data type. Health refreshes while open and uses Health Connect's daily totals to account for overlapping watch and phone steps. |
+| Data control | Records stay on the device. Export or import JSON from the profile and keep backups private. Treat calculated scores and estimates as wellness information. |
+
+[Health source](Colibry%20Health/) · [Release notes](Colibry%20Health/releases/) · [All apps ↑](#explore-the-apps)
 
 ## Files and writing
 
 ### Files
 
-Search local and network storage, inspect what takes up space and work with archives. Recover deleted items from Trash and choose how long they stay there.
+**04 · Android 8+ · `com.colibry.files`**
 
-[Files source](Colibry%20Files/) · [All apps ↑](#explore-the-apps)
+Start with a storage volume, a recent item or a category such as images, documents, archives or APKs. Breadcrumbs show the current location and keep navigation within the storage root.
+
+| Area | Features and limits |
+|---|---|
+| Browse | Switch between list and grid, show hidden files, search, sort and mark frequent folders as favorites. The storage analyzer breaks usage down by category. |
+| Organize | Select multiple items to copy, move, share or trash them. Compress files to ZIP or extract an archive into a folder. |
+| Recover | Undo a deletion or restore items from Trash. Retention defaults to 30 days and is configurable. Restore anything important before uninstalling Files, which removes its private Trash. |
+| Network | Save FTP or explicit FTPS profiles, browse remote folders and transfer files in either direction. Prefer FTPS, which verifies the server certificate. Plain FTP exposes both credentials and file contents on the network. |
+
+[Files source](Colibry%20Files/) · [Release notes](Colibry%20Files/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Notes
 
-Capture a checklist or write a formatted document. Organize notes with folders and labels, search across them and export your work as PDF or CSV.
+**06 · Android 8+ · `com.colibry.notes`**
 
-[Notes source](Colibry%20Notes/) · [All apps ↑](#explore-the-apps)
+Start a typed note, checklist or ink page from quick capture. Edits save locally, and the editor shows when saving finishes.
+
+| Tool | What to try |
+|---|---|
+| Writing | Format text with Markdown, check word and character counts or turn a list of errands into checkable tasks. |
+| Drawing | Write with a stylus or finger on plain, ruled, graph or dotted paper. Change pen and highlighter widths, erase strokes and undo changes. |
+| Organization | Use folders for larger topics and labels across folders. Pin active notes, archive finished work or restore deleted notes from Trash. |
+| Search | Search titles, body text, labels, tasks and attachment names. Put a phrase in quotes or filter for unfinished tasks. |
+| Export | Choose a format that fits the next step: plain text or Markdown for editing, PDF for reading, and CSV or JSON for structured data. |
+
+[Notes source](Colibry%20Notes/) · [Release notes](Colibry%20Notes/releases/) · [All apps ↑](#explore-the-apps)
 
 ### PDF
 
-Open documents, adjust the reading view and keep your viewing preferences. Add a signature when you need to return a document.
+**08 · Android 8+ · `com.colibry.pdf`**
 
-[PDF source](Colibry%20PDF/) · [All apps ↑](#explore-the-apps)
+Open a PDF from the Android file picker or another app. The reader uses Apache PDFBox for document rendering and editing.
+
+| Task | Controls |
+|---|---|
+| Read | Return to recent files, zoom, navigate the document outline or tap the page indicator to jump to a page. |
+| Search | Enter a phrase and tap the match counter for page numbers and excerpts. Select a result to go directly to it. Text search depends on the document containing extractable text. |
+| Mark up | Highlight a passage, add text or notes and draw a handwritten signature. An ink signature is a visible mark on the page. |
+| Finish | Rotate, add or delete pages. **Save a copy** to keep your edits and share the new file while retaining the original. |
+
+[PDF source](Colibry%20PDF/) · [Release notes](Colibry%20PDF/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Password Manager
 
-Generate passwords and keep them in an encrypted local vault. Review password health, configure automatic locking and back up your vault.
+**12 · Android 8+ · `com.colibry.passwordmanager`**
 
-[Password Manager source](Colibry%20Password%20Manager/) · [All apps ↑](#explore-the-apps)
+Create a local vault with a master password. On first launch, deselect the sample data option to start with an empty vault.
+
+| Area | How it works |
+|---|---|
+| Entries | Store logins, cards, identities and secure notes. Group entries into folders and use favorites or search to find them. |
+| Passwords | Generate a new password for an account and review saved entries with the local password health tools. |
+| Protection | Vault storage uses AES-256-GCM. Configure automatic locking and privacy masking. Copied secrets are scheduled for clipboard clearing after 30 seconds. |
+| Recovery | The app keeps a previous encrypted vault locally. The backup screen currently offers guidance only. There is no cloud sync or account-based password reset. Keep the master password safe. |
+
+[Password Manager source](Colibry%20Password%20Manager/) · [Release notes](Colibry%20Password%20Manager/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Keyboard
 
-Type in English or Romanian with local suggestions. Use editing gestures to move through text and clipboard history to reuse snippets.
+**17 · Android 7+ · `com.colibry.keyboard`**
 
-[Keyboard source](Colibry%20Keyboard/) · [All apps ↑](#explore-the-apps)
+Enable Keyboard in Android's input-method settings, then select it as the active keyboard. The configuration app includes a preview; the keyboard itself runs as a native Android input method.
+
+| Action | Gesture or setting |
+|---|---|
+| Change language | Hold **Space** to choose a language or keyboard. English and Romanian suggestions are computed locally. |
+| Correct a word | Slide horizontally on **Space** to move the insertion point. Swipe left from **Backspace** to delete the previous word. |
+| Reuse text | Enable clipboard capture if needed. History removes duplicates and keeps up to 500 entries. Consider what you copy before enabling it. |
+| Adjust appearance | Try the layout and theme in the preview before returning to the app where you are typing. |
+
+[Keyboard source](Colibry%20Keyboard/) · [Release notes](Colibry%20Keyboard/releases/) · [All apps ↑](#explore-the-apps)
 
 ## Communication and entertainment
 
 ### Phone
 
-Find contacts, return recent calls and keep frequent numbers on speed dial. Android Telecom integration provides controls during calls.
+**10 · Android 7+ · `com.colibry.phone`**
 
-[Phone source](Colibry%20Phone/) · [All apps ↑](#explore-the-apps)
+Choose Phone as the default dialer for Android Telecom call handling. Grant contacts access to show names, photos and favorites.
+
+| Area | Controls |
+|---|---|
+| Contacts and dialing | Edit contact details, swipe to call or message, return recent calls and assign speed dial to keys 2 through 9. |
+| Incoming calls | Choose a full-screen or heads-up experience. The persistent answer/decline card requires overlay access. Android controls lock-screen alerts and Do Not Disturb. |
+| In a call | Mute, switch audio routes, hold a call or open the keypad for automated menus. The proximity sensor turns the screen off at your ear. |
+| After a call | Call back or write a quick message from the call summary. Interacting with the summary pauses its closing countdown. |
+
+[Phone source](Colibry%20Phone/) · [Release notes](Colibry%20Phone/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Island
 
-Keep live activities in a compact overlay while using other apps. Control media, reply to supported notifications and follow calls, navigation, downloads or timers.
+**14 · Android 8+ · `com.colibry.island`**
 
-[Island source](Colibry%20Island/) · [All apps ↑](#explore-the-apps)
+Island keeps a compact status capsule visible over other apps. Expand it to control an activity, then collapse it to return to the foreground app.
+
+| Area | Features and setup |
+|---|---|
+| Live activities | Follow navigation, calls, timers, transfers and charging. Use media controls or read lyrics when the current player supplies them. |
+| Notifications | Read alerts and reply from the capsule when the originating notification provides a reply action. |
+| Permissions | Review the Android accessibility service and notification listener before enabling them. They provide access to sensitive on-screen events and notifications. Island works offline. |
+| Appearance | Choose English, French, Spanish or the system language. Match capsule colors to a suite theme or customize borders and colors. Camera-cutout placement requires Android 11+ and a reported cutout. |
+
+[Island source](Colibry%20Island/) · [Release notes](Colibry%20Island/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Gallery
 
-Find photos and videos by album or date, mark favorites, inspect photo details and edit pictures before sharing.
+**05 · Android 8+ · `com.colibry.gallery`**
 
-[Gallery source](Colibry%20Gallery/) · [All apps ↑](#explore-the-apps)
+Find an image by album, date, name or path. Jump to a date on the timeline, compare shots in the full-screen viewer and mark favorites before editing.
+
+| Area | What you can do |
+|---|---|
+| Library | Adjust thumbnail size, filter images, videos or GIFs, select several items and inspect the storage breakdown. Android media permissions determine what is visible. |
+| Photo details | Inspect dimensions, camera, lens, shutter speed, ISO and aperture where recorded. Access to original location metadata requires separate permission. |
+| Color and light | Inspect dominant colors and RGB/luminance histograms. Adjust highlights, shadows, contrast, saturation, temperature and tint. |
+| Editing | Crop to a ratio, rotate, flip, apply a filter and compare edits with undo and redo. Full-resolution export runs in the background. |
+
+[Gallery source](Colibry%20Gallery/) · [Release notes](Colibry%20Gallery/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Player
 
-Play music, videos and streams. Tune the sound with a ten-band equalizer, choose subtitles and set a sleep timer for late-night listening.
+**07 · Android 7+ · `com.colibry.player`**
 
-[Player source](Colibry%20Player/) · [All apps ↑](#explore-the-apps)
+Open a single track, select several videos or add a whole folder. Player uses `media_kit` and libmpv for playback. The project also has a [Windows guide](Colibry%20Player/WINDOWS.md).
+
+| Area | Features |
+|---|---|
+| Library | Search, sort and drag items to reorder them. Choose whether the library persists between sessions. |
+| Playback | Play local files or streams, select subtitle tracks, change speed, shuffle or loop and set a sleep timer. Remote streams and online lyrics need a connection. |
+| Sound | Adjust the ten-band equalizer. Tap or drag the spectrum timeline to seek through a track. |
+| Visualization | Choose bars, mirror, wave or dots and adjust smoothing and sensitivity. Video tracks can display their own playback surface. |
+
+[Player source](Colibry%20Player/) · [Release notes](Colibry%20Player/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Game Center
 
-Choose from 11 offline games in one library, including the games from Phone. Create shortcuts to jump straight into favorites.
+**11 · Android 7+ · `com.colibry.gamecenter`**
 
-[Game Center source](Colibry%20Game%20Center/) · [All apps ↑](#explore-the-apps)
+Choose from 11 offline games, including the collection originally bundled with Phone. Scores and progress stay on the device. No account is required.
+
+| Pick a style | Games | How they play |
+|---|---|---|
+| Puzzles | Tetris, 2048, Minesweeper | Clear lines, combine tiles or use numbered clues to flag mines. |
+| Two players | Noughts, Connect Four | Pass the phone between turns or play against the computer. |
+| Memory | Memory Match, Simon Pulse | Match pairs on different board sizes or repeat a growing sequence. |
+| Quick reactions | Reflex, Color Rush | Build combos by choosing the right targets and colors. |
+| Arcade | Space Orbit, Flappy Jet | Steer through enemy waves or time taps to clear obstacles. |
+
+[Game Center source](Colibry%20Game%20Center/) · [Release notes](Colibry%20Game%20Center/releases/) · [All apps ↑](#explore-the-apps)
 
 ## On your wrist
 
 ### Watch
 
-Explore watch faces on your phone, preview their always-on appearance and send your selection to a paired Wear OS watch. The phone companion and watch receiver share one project.
+**15 · Android 8+ phone companion · Wear OS 6 for Watch Face Push · `com.colibry.watch`**
 
-[Watch source](Colibry%20Watch/) · [All apps ↑](#explore-the-apps)
+Choose from **26 faces and five palettes** on the phone. Preview an analog dial, a large digital layout or an activity-focused design before sending it to the paired watch.
+
+| Step | What happens |
+|---|---|
+| Pair | Install both companion apps. For Watch Face Push, open Watch on Wear OS 6 (API 36) and allow activation. Use version 0.96.1 or later on both devices for separate theme controls. |
+| Personalize | **Face theme** saves a palette for the selected face. The app palette button changes the phone interface independently. Preview the always-on appearance before sending. |
+| Transfer | Tap **Send to watch** or enable auto-send for face and color changes. The receiver checks the package and reports the result. The installed face runs independently of the phone. |
+| Switch | Watch Face Push gives Watch one slot. Sending another face replaces that slot. If you switched providers or declined activation, select the Colibry face manually in the watch's face picker. |
+
+[Watch source and face list](Colibry%20Watch/) · [Release notes](Colibry%20Watch/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Center Wear OS
 
-Install and update Watch, Files and Center directly on a compatible watch. The watch catalog contains only Wear OS packages and supports daily update checks.
+**21 · Wear OS API 30+ · `com.colibry.center.wear`**
 
-[Center Wear OS source](Colibry%20Center%20WearOS/) · [All apps ↑](#explore-the-apps)
+Manage watch software directly on the watch. The watch catalog includes **Watch**, **Files** and **Center**. The round-screen cards show installed and available versions alongside download progress.
+
+| Task | How it works |
+|---|---|
+| First install | Sideload the watch APK, allow installation from Center and confirm the watch has a system installer. |
+| Updates | Check manually or enable daily notifications. Open an entry to review its notes. **Update all** handles one installed app at a time and updates Center last. |
+| Downloads | Enable Wi-Fi-only downloads. Canceling installation leaves the verified package available for retry. A successful installation removes the download. |
+| Settings | Clear cached files and select one of the five suite themes. The watch remembers its own choice. |
+
+[Center Wear OS source](Colibry%20Center%20WearOS/) · [Release notes](Colibry%20Center%20WearOS/releases/) · [All apps ↑](#explore-the-apps)
 
 ### Files Wear OS
 
-Manage files on your watch, browse an FTP server or transfer files through the watch’s own FTP server. You can also open APKs for installation.
+**18 · Wear OS API 30+ · `com.colibry.files.wear`**
 
-[Files Wear OS source](Colibry%20Files%20WearOS/) · [All apps ↑](#explore-the-apps)
+Browse watch storage, connect to another device or let a phone transfer files to the watch. The watch interface focuses on individual files. Batch operations and archive tools are available in [Files for Android](#files).
+
+| Mode | What to do |
+|---|---|
+| Watch storage | Browse shared or removable storage, search inside a folder, check free space and long-press for actions. Declining all-files access limits local browsing to app folders. |
+| FTP client | Enter a host, port and start folder or paste an FTP address. The watch remembers the address and username. It discards the password. |
+| FTP server | Start the built-in server, connect one client from a trusted Wi-Fi network and stop it when the transfer finishes. Plain FTP sends credentials and files without encryption. |
+| APKs | Select **APKs only**, verify the source, name and size, then choose **Install** or **Save to downloads**. Android asks for installation approval. Use Center for verified suite updates. |
+
+[Files Wear OS source](Colibry%20Files%20WearOS/) · [Release notes](Colibry%20Files%20WearOS/releases/) · [All apps ↑](#explore-the-apps)
+
+## Planned projects
+
+### Colibry Coder
+
+[<img src="Colibry%20Coder/icon.png" width="88" alt="Open the Colibry Coder plan">](Colibry%20Coder/PLAN.md)
+
+**Plan and artwork only.** Coder is a proposed fully local Android IDE for people looking for a successor to Dcoder. It is outside the 23-app catalog and has no APK yet.
+
+| Planned area | Goal |
+|---|---|
+| Workspaces | Create multi-file projects with several languages, entry points and ordered tasks. A Python script could prepare SQLite data for a website in the same project. |
+| Editor and execution | Edit with phone-friendly shortcuts, run code locally, enter console input and jump from errors to source. Import toolchains and dependencies from local storage for offline use. |
+| Languages | C, C++, Python, C# with .NET, Java, Kotlin, Elixir, Dart with Flutter, Go, Rust, SQL, JavaScript, TypeScript, HTML and CSS. |
+| Web projects | Serve local pages to WebView so JavaScript, modules and interactive controls work. Plan separate tooling for React, Next.js and NestJS, including local backend execution where supported. |
+
+[Read the complete Coder plan](Colibry%20Coder/PLAN.md) · [Vector artwork](Colibry%20Coder/icon.svg) · [All apps ↑](#explore-the-apps)
 
 ## Archive
 
@@ -190,15 +443,36 @@ These two earlier projects remain available for reference. They are excluded fro
 
 ### Audio
 
-[Colibry Audio](deprecated/Colibry%20Audio/) combines a parametric equalizer, listening presets and audio effects.
+[Colibry Audio](deprecated/Colibry%20Audio/) explored system-wide audio processing on Android. For playback controls inside the current suite, see [Player](#player).
+
+| Area | Archived functionality |
+|---|---|
+| Equalizer | Ten frequency bands from 32 Hz to 16 kHz, with gain adjustable from −12 dB to +12 dB |
+| Effects | Listening presets, bass boost, virtualization, loudness and reverb using Android audio effects and native processing |
 
 ### Converter
 
-[Colibry Converter](deprecated/Colibry%20Converter/) converts supported media links to audio formats available on the device. Only convert material you have the right to use.
+[Colibry Converter](deprecated/Colibry%20Converter/) converted supported video and playlist links into audio files. Only download or convert material you have the right to use.
+
+| Area | Archived functionality |
+|---|---|
+| Selection | Inspect tracks from a supported link, choose an output format and review local conversion history. |
+| Compatibility | Available formats depend on device codecs and bundled encoders. Changes to outside services may prevent retrieval. |
+
+[All apps ↑](#explore-the-apps)
 
 ## Development
 
-The suite combines Flutter and native Kotlin projects. [`apps.json`](apps.json) defines the stable selection numbers, package IDs and device targets. Each project keeps versioned notes in `releases/`. The [suite overview](SUITE.md) and [architecture diagram](system/zenith_suite_architecture.mmd) describe the projects and shared components.
+The [suite overview](SUITE.md) covers 15 Flutter projects and eight native Android projects. Several Flutter apps also use Kotlin for platform features, including Browser's GeckoView integration and Keyboard's input method.
+
+| Repository area | Purpose |
+|---|---|
+| [`apps.json`](apps.json) | Stable project numbers for the build menu, Android package IDs, device targets and catalog descriptions |
+| Each app's `releases/` folder | Independent version names, version codes and user-facing changes. For example, see [Dots 0.2.0+2](Colibry%20Dots/releases/0.2.0+2.md). |
+| [`packages/zenith_ui`](packages/zenith_ui/) | Shared Flutter components, themes and typography |
+| [`packages/center_android`](packages/center_android/) | Android catalog and installation code used by both Center clients |
+| [`branding/`](branding/) | Launcher artwork, the icon generator and an [offline gallery](branding/index.html) to open locally |
+| [`test-tools/`](test-tools/) | Repository checks, release script tests and device utilities |
 
 Use PowerShell 7.2+, JDK 17+, Android SDK 36 and the [pinned Flutter SDK](.fvmrc) for Flutter projects. See [RELEASE.md](RELEASE.md) for signing, native dependencies, supported ABIs and publication.
 
