@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Launcher icons · Colibry Suite</title>
+<style>
+@font-face{font-family:Outfit;src:url("../packages/zenith_ui/assets/fonts/Outfit-Regular.ttf")}
+@font-face{font-family:Outfit;font-weight:700;src:url("../packages/zenith_ui/assets/fonts/Outfit-Bold.ttf")}
+*{box-sizing:border-box}
+body{margin:0;color:#fff9ef;background:radial-gradient(ellipse at 92% 0,#452719,transparent 42rem),#121116;font:16px/1.45 Outfit,system-ui,sans-serif}
+main{max-width:1160px;margin:auto;padding:clamp(20px,5vw,60px)}
+header{border-bottom:1px solid #ffffff24;padding-bottom:30px}
+header strong,span{color:#ffb66c;letter-spacing:.14em;text-transform:uppercase;font-size:13px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(40px,7vw,72px);letter-spacing:-.045em;line-height:1.15;margin:12px 0}
+h2{font-size:28px;letter-spacing:-.025em}
+span{vertical-align:middle;margin-left:6px}
+p{color:#c8c0bd}
+section{margin-top:32px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(175px,43%),1fr));gap:12px;margin-top:18px}
+article{display:flex;flex-direction:column;text-align:center;padding:18px 4px 6px;background:#ffffff09;border:1px solid #ffffff18;border-radius:22px}
+article:hover,article:focus-within{border-color:#ffb66c99;background:#ffb66c0c}
+article>a{flex:1}
+img{display:block;width:min(96px,78%);height:auto;margin:0 auto 12px}
+a{color:inherit;text-decoration:none;border-radius:8px}
+a:hover{text-decoration:underline;text-underline-offset:4px}
+a:focus-visible{outline:2px solid #ffb66c}
+article div a{display:inline-block;padding:12px 10px;color:#ffbe83;font-size:13px;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<main>
+<header>
+<strong>Colibry Suite &nbsp; / &nbsp; Artwork</strong>
+<h1>Launcher icons</h1>
+<p>{{count}} icons. Select an icon for the full-size PNG or open its SVG preview.</p>
+</header>
+{{sections}}
+</main>
+</body>
+</html>

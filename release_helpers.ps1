@@ -245,6 +245,22 @@ function Find-ZenithSdkTool {
   return $null
 }
 
+function Assert-ColibryDotsPermissions {
+  param([Parameter(Mandatory)] [string[]]$Badging)
+  # Verify the packaged manifest, including permissions added by dependencies.
+  $Required = @('android.permission.SYSTEM_ALERT_WINDOW', 'android.permission.POST_NOTIFICATIONS',
+    'android.permission.FOREGROUND_SERVICE', 'android.permission.FOREGROUND_SERVICE_SPECIAL_USE')
+  $Allowed = $Required + 'com.colibry.dots.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+  $Permissions = @(foreach ($Line in $Badging) {
+    if ($Line -match "^uses-permission(?:-sdk-\d+)?: name='([^']+)'") { $Matches[1] }
+  })
+  if ($Badging -cnotcontains "sdkVersion:'31'" -or
+      @($Required | Where-Object { $_ -cnotin $Permissions }).Count -or
+      @($Permissions | Where-Object { $_ -cnotin $Allowed }).Count) {
+    throw 'Dots requires Android 12 and only the approved offline ride permissions. Check the merged APK manifest.'
+  }
+}
+
 function Get-ZenithApkMetadata {
   param([Parameter(Mandatory = $true)] [string]$Path)
 
@@ -282,6 +298,9 @@ function Get-ZenithApkMetadata {
   $MinSdkLine = $Badging | Where-Object { [string]$_ -match "^sdkVersion:'\d+'$" } | Select-Object -First 1
   if ($null -eq $MinSdkLine) {
     throw "aapt returned no numeric minimum Android SDK for '$Path'."
+  }
+  if ($NameMatch.Groups[1].Value -ceq 'com.colibry.dots') {
+    Assert-ColibryDotsPermissions -Badging $Badging
   }
 
   [pscustomobject]@{

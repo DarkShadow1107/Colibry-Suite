@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import re
 from statistics import median
+from urllib.parse import quote
 import xml.etree.ElementTree as ET
 
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageOps
@@ -352,18 +353,25 @@ def app_outputs(app, icon):
 
 
 def preview_page(apps):
-    cards = "\n".join(
-        f'<figure><img src="generated/{html.escape(preview_name(app))}.png" alt="">'
-        f'<figcaption>{html.escape(app["Name"])}</figcaption></figure>'
-        for app in apps
-    )
-    return (
-        '<!doctype html>\n<meta charset="utf-8">\n<title>Colibry launcher icons</title>\n'
-        '<style>body{background:#17141c;color:#fff4e8;font:16px system-ui;'
-        'display:flex;flex-wrap:wrap;gap:20px;padding:32px}figure{text-align:center;'
-        'margin:0;width:140px}img{width:108px;height:108px}figcaption{padding:10px}</style>\n'
-        + cards + "\n"
-    )
+    groups = {"Android": [], "Wear OS": [], "Archive": []}
+    for app in sorted(apps, key=lambda a: a["Name"]):
+        group = ("Archive" if "Num" not in app else
+                 "Wear OS" if app.get("Target") == "wear" or app["Name"] == "Watch" else "Android")
+        name = html.escape(app["Name"].replace("-", " ").replace("WearOS", "Wear OS"))
+        path = "generated/" + quote(preview_name(app))
+        groups[group].append(
+            f'<article><a href="{path}.png"><img src="{path}.png" alt="" width="96" height="96">'
+            f'<strong>{name}</strong></a><div><a href="{path}.png" aria-label="{name} PNG">PNG</a>'
+            f'<a href="{path}.svg" aria-label="{name} SVG">SVG</a></div></article>'
+        )
+    sections = []
+    for group, cards in groups.items():
+        note = {"Android": "Phones and tablets", "Wear OS": "Includes the Watch phone companion",
+                "Archive": "Retired apps · excluded from releases"}[group]
+        sections.append(f'<section><h2>{group} <span>{len(cards):02d}</span></h2><p>{note}</p>'
+                        '<div class="grid">\n' + "\n".join(cards) + '\n</div></section>')
+    template = (BRANDING / "gallery.html.in").read_text(encoding="utf-8")
+    return template.replace("{{count}}", str(len(apps))).replace("{{sections}}", "\n".join(sections))
 
 
 def main():

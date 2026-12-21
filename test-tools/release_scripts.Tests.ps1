@@ -124,16 +124,19 @@ Describe 'Independent beta releases' {
     $Pub = $Key.ExportParameters($false)
     Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) 6>$null
     $Calls[0] | Should Be 'draft'
-    $Calls.Count | Should Be 26
+    $Calls.Count | Should Be 27
     $Calls[-2] | Should Be 'colibry-catalog.json'
     $Calls[-1] | Should Be 'publish'
     $Key = [Security.Cryptography.RSA]::Create()
     $Key.ImportParameters($Pub)
     $Catalog = Read-ColibryCatalog (Get-Content "$Dist/colibry-catalog.json" -Raw | ConvertFrom-Json) $Key 'beta-1'
     $Key.Dispose()
-    $Catalog.apps.Count | Should Be 20
-    $Catalog.apps[-1].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
-    $Catalog.apps[-1].versionName | Should Be $Versions['Agent'].Name
+    $Catalog.apps.Count | Should Be 21
+    $Catalog.apps[-2].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
+    $Catalog.apps[-2].versionName | Should Be $Versions['Agent'].Name
+    $Catalog.apps[-1].asset | Should Be 'Colibry-Dots-arm64-v8a.apk'
+    $Catalog.apps[-1].versionName | Should Be $Versions['Dots'].Name
+    $Catalog.apps[-1].packageName | Should Be 'com.colibry.dots'
     $Catalog.apps[14].asset | Should Be 'Colibry-Watch-arm64-v8a.apk'
     $Catalog.wearApps.Count | Should Be 3
     $Catalog.wearApps[0].asset | Should Be 'Colibry-Watch-wear-armeabi-v7a.apk'
@@ -153,18 +156,36 @@ Describe 'Independent beta releases' {
 }
 
 Describe 'Registry-driven app selection' {
+  It 'checks offline permissions in the packaged Dots manifest' {
+    $Lines = @("sdkVersion:'31'") + @('SYSTEM_ALERT_WINDOW','POST_NOTIFICATIONS','FOREGROUND_SERVICE',
+      'FOREGROUND_SERVICE_SPECIAL_USE' | ForEach-Object { "uses-permission: name='android.permission.$_'" })
+    Assert-ColibryDotsPermissions $Lines
+    foreach ($Invalid in @(($Lines + "uses-permission: name='android.permission.INTERNET'"),
+                            ($Lines + "uses-permission-sdk-23: name='android.permission.CAMERA'"),
+                            ($Lines + "uses-permission: name='android.permission.ACCESS_FINE_LOCATION'"),
+                            ($Lines + "uses-permission: name='android.permission.ACTIVITY_RECOGNITION'"),
+                            $Lines[0..3])) {
+      $Failure = ''
+      try { Assert-ColibryDotsPermissions $Invalid } catch { $Failure = $_.Exception.Message }
+      $Failure | Should Match 'approved offline ride permissions'
+    }
+  }
   It 'includes every app without changing existing numeric selections' {
-    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 22
+    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 23
     @(Resolve-ZenithApps -Apps $Apps -Selection '20')[0].Name | Should Be 'Center'
     @(Resolve-ZenithApps -Apps $Apps -Selection '13')[0].Name | Should Be 'Desktop'
     @(Resolve-ZenithApps -Apps $Apps -Selection 'Weather,Island').Count | Should Be 2
-    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 22
+    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 23
     @(Resolve-ZenithApps -Apps $Apps -Selection '21')[0].Name | Should Be 'Center-WearOS'
     $Agent = @(Resolve-ZenithApps -Apps $Apps -Selection '22')[0]
     $Agent.Name | Should Be 'Agent'
     @(Get-ColibryApks $Agent @('armeabi-v7a','arm64-v8a','x86_64')).Count | Should Be 1
     (Get-ColibryApks $Agent).Name | Should Be 'Colibry-Agent-arm64-v8a.apk'
-    foreach ($Name in @('Audio', 'Converter', 'Messages', '23')) {
+    $Dots = @(Resolve-ZenithApps -Apps $Apps -Selection '23')[0]
+    $Dots.Name | Should Be 'Dots'
+    $Dots.Type | Should Be 'native'
+    (Get-ColibryApks $Dots).Name | Should Be 'Colibry-Dots-arm64-v8a.apk'
+    foreach ($Name in @('Audio', 'Converter', 'Messages', '24')) {
       $Rejected = $false
       try { $null = Resolve-ZenithApps -Apps $Apps -Selection $Name -ErrorAction Stop }
       catch { $Rejected = $true }

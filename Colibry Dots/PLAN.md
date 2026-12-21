@@ -1,9 +1,29 @@
 # Colibry Dots — product and engineering plan
 
-**Status:** planning only. Proposed package `com.colibry.dots`, Android 12–17
-(API 31–37), Kotlin and Jetpack Compose. Reserve suite number 23 only when
-implementation begins and the registry confirms it is available. This folder
-does not yet define an application, release, signing key or build target.
+**Status:** passenger beta `0.2.0+2`, registered as app 23, `com.colibry.dots`.
+Kotlin and Jetpack Compose, Android 12+ (min SDK 31, target SDK 36).
+Android 12–17 is the verification range. Physical-device safety and comfort
+testing and distribution policy review remain release gates.
+
+### Verification scope
+
+Version 0.2.0 adds untimed manual rides and curved turn cues. Its Android build
+and device tests remain unverified. The earlier results below apply to **0.1.0+1**.
+
+- Seven JVM tests replay synthetic motion and check the four display rotations,
+  quiet drift, grip changes, invalid readings, irregular sampling, settling,
+  touch opacity and elapsed-time decisions.
+- On the Android 15 Pixel 7 Pro emulator, the service completed 100 instrumented
+  start/pause/resume/stop cycles. Checks counted windows, sensor threads and
+  notifications and exercised duplicate commands and stale ride IDs.
+- Emulator checks also covered the still, simulated and live previews, large
+  text, accessibility labels, screen off/on, rotation, notification controls,
+  the tile, simulated severe heat and overlay revocation. Emulated motion
+  cannot establish passenger comfort or sensor accuracy on real trips.
+- Android Center includes Dots in its phone catalog. Signed distribution still
+  requires the checks below. In particular, keep the full OS and OEM matrix,
+  physical touch and secure-window tests, Perfetto and battery measurements,
+  supervised passenger feedback and distribution review open.
 
 ## 1. Purpose and limits
 
@@ -44,13 +64,14 @@ operating a vehicle. No flashing, rapid oscillation or forced demo on launch.
    position for about two seconds. Show a still cue, then fade in only after
    a valid orientation and quiet baseline. Offer **Recenter** for grip changes.
 5. **During a ride:** the ongoing notification has Pause/Resume and Stop.
-   Home has the same actions, a ride timer, Recenter and a live intensity
+   Home has the same actions, Recenter and a live intensity
    control. Pausing hides the layer and stops sensor work. Resume recalibrates.
    Stop removes the window, sensors, pending callbacks and notification.
 6. **Quick Settings tile:** user-added and optional. Stop an active ride directly.
    When off, open a visible confirmation screen using a `PendingIntent` on
-   supported versions, then start from there. Never silently start on boot,
-   Bluetooth connection, vehicle detection or a background broadcast.
+   supported versions, then start from there. No boot or Bluetooth triggers.
+7. **Manual sessions only:** always require explicit passenger confirmation.
+   Never monitor travel in the background or start from a vehicle event.
 
 ### Appearance and accessibility
 
@@ -66,8 +87,8 @@ operating a vehicle. No flashing, rapid oscillation or forced demo on launch.
 - Companion UI follows the suite theme; overlay color is independent. Large
   text, TalkBack names, high contrast, 48 dp controls and a static preview for
   reduced-motion users. Dots are decorative and never enter accessibility focus.
-- **Gentle** caps travel and response speed. Offer a fade-to-idle setting and
-  a 15/30/60/120 minute stop timer, default 60 minutes. Never auto-extend.
+- **Gentler** caps travel and response speed. Offer a fade-to-idle setting.
+  Manual sessions and pauses stay under passenger control without a time limit.
 
 ## 3. Motion pipeline
 
@@ -79,8 +100,8 @@ latency and comfort before freezing presets.
 | Acquire | Prefer `TYPE_LINEAR_ACCELERATION` with `TYPE_GRAVITY` and `TYPE_GAME_ROTATION_VECTOR` at 50 Hz. Use a dedicated `HandlerThread`, monotonic sensor timestamps and no batching for active cues. | Fall back to accelerometer minus estimated gravity for devices without fused data. If gravity or a usable accelerometer is absent, offer demo only. |
 | Establish axes | Remap for current display rotation. Project the phone's reading-right axis onto the horizontal plane, normalize it, and derive the perpendicular forward axis using gravity and the calibrated screen normal. Record a neutral reading pose. | If flat, near singular, moving rapidly or unstable, fade to rest and ask to recenter. No compass or location required. |
 | Filter | Subtract measured stationary bias, discard non-finite/out-of-order samples, clip spikes, filter with a time-dependent low-pass around 2 Hz, then apply a soft dead zone near 0.10 m/s². | Reject isolated potholes, shakes and large angular-velocity bursts. Suppress cues during rapid grip changes and reset after a sample gap over 250 ms. |
-| Map | Use lateral acceleration for horizontal displacement and forward acceleration for vertical displacement. Start with cues moving opposite vehicle acceleration, like an inertial reference. A rightward acceleration shifts dots left; braking moves dots toward the top in the calibrated pose. Test both signs in controlled trials. | Do not infer motion from absolute tilt alone. Do not integrate acceleration into velocity or distance. At a constant speed on a straight road the dots settle. |
-| Bound | Soft saturation with `tanh(a / 1.5)` and preset gains. Start with maximum excursions of 8 dp horizontally and 16 dp vertically. Clamp every dot to its permitted edge band, reducing gain on small screens. | No wrapping across the display, sudden jumps or chasing individual vibrations. |
+| Map | Curve the paths toward lateral acceleration. A left turn bends the upper dots left; lower dots move less. Braking moves both paths toward the top in the calibrated pose. Test both signs in controlled trials. | Do not infer motion from absolute tilt alone. Do not integrate acceleration into velocity or distance. At a constant speed on a straight road the dots settle. |
+| Bound | Soft saturation with `tanh(a / 1.5)` and preset gains. At default strength use a quadratic bend from 1 dp at the bottom to 13 dp at the top and up to 16 dp vertically. Clamp every dot to its permitted edge band. | No wrapping across the display, sudden jumps or chasing individual vibrations. |
 | Animate | Smooth toward the target with critically damped motion, using frame time and a capped delta. Aim for 100–180 ms response and a gradual return to neutral. | If data becomes unreliable, ease to neutral, then fade out. Resume only after the pose stabilizes. |
 
 Use the rotation vector to compensate for small changes in phone orientation
@@ -100,27 +121,26 @@ estimator for live preview, the overlay and offline trace replay.
 | Component | Responsibility |
 |---|---|
 | `MainActivity` and Compose screens | Home, permissions, preview, settings and explicit start. Observe service state; survive recreation without starting a second ride. |
-| `RideService` | Single owner of the ride state machine, foreground notification, timer, display/lock listeners, sensor lifecycle and overlay. Non-exported, `START_NOT_STICKY`. |
+| `RideService` | Single owner of the ride state machine, foreground notification, display/lock listeners, sensor lifecycle and overlay. Non-exported, `START_NOT_STICKY`. |
 | `SensorSource` and `MotionEstimator` | Collect and filter on a worker thread. Publish only the latest immutable motion snapshot. No per-frame coroutine queues. |
 | `CueWindow` and `CueView` | One full-display transparent `TYPE_APPLICATION_OVERLAY` window, custom Canvas drawing, cached paints and positions, `Choreographer` invalidation only during changes. Reuse the renderer in preview. |
 | `RideTileService` | Platform Quick Settings integration protected by `BIND_QUICK_SETTINGS_TILE`. Reflect current state on listening; tolerate service death. |
-| `SettingsStore` | Typed DataStore for appearance, intensity, timer and onboarding choices only. Never persist an active ride or raw motion traces. |
+| `SettingsStore` | Typed DataStore for appearance, intensity and onboarding choices only. Never persist an active ride or raw motion traces. |
 
 ### State and lifecycle rules
 
 `Off → Starting → Calibrating → Active ⇄ Paused → Stopping → Off`.
 Permission denial or sensor failure returns to a safe visible explanation.
 Serialize commands, make Start and Stop idempotent and reject a stale notification
-action from a previous ride. Record the deadline using elapsed realtime.
+action from a previous ride. Use monotonic time for motion events.
 
-- Start the foreground service from the visible app following a user action.
+- Start the foreground service only from the visible app following a user action.
   Promote promptly with a low-importance, silent ongoing notification **before**
   starting sensor acquisition. Catch start restrictions and window errors.
 - On screen off or device lock immediately remove the overlay and unregister
-  sensors. On unlock, resume only an unexpired, previously active ride after
-  rechecking permissions and pose. A manual pause remains paused. After a
-  prolonged pause, stop the service. No wake lock or screen-on flag.
-- On revoke, notification loss, timeout, service failure, task removal or
+  sensors. On unlock, recheck permissions and pose before starting cues.
+  A manual pause remains paused. No wake lock or screen-on flag.
+- On revoke, notification loss, service failure, task removal or
   explicit Stop, clean up synchronously where possible. If Android kills the
   process, its window disappears; next launch starts Off. No restart alarms.
 - One overlay on the primary display only. React to inset, density and display
@@ -134,7 +154,7 @@ action from a previous ride. Record the deadline using elapsed realtime.
 | `SYSTEM_ALERT_WINDOW` | Explicit opt-in special access for cross-app cues. Check `Settings.canDrawOverlays` at entry, return to foreground and when access changes. |
 | `FOREGROUND_SERVICE` and API 34+ `FOREGROUND_SERVICE_SPECIAL_USE` | Assess `specialUse` for the continuous, passenger-started visual aid. Declare `android:foregroundServiceType="specialUse"` and `android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE` with the exact user-facing purpose. Verify current OS and distribution policy before release. |
 | `POST_NOTIFICATIONS` on API 33+ | Surface ride controls and stop access. Check channel availability too. Android's FGS permission rules and the app's own Start policy are separate. |
-| Standard motion sensors | At 50 Hz no high-rate sensor permission is planned. No activity recognition, location, accessibility service, usage access, Internet, microphone or screen capture. |
+| Standard motion sensors | At 50 Hz no high-rate sensor permission is needed. No activity recognition, location, accessibility service, usage access, Internet, microphone or screen capture. |
 
 Use `FLAG_NOT_TOUCHABLE | FLAG_NOT_FOCUSABLE | FLAG_NOT_TOUCH_MODAL` and
 `PixelFormat.TRANSLUCENT`. Android 12+ can block touch-through for untrusted
@@ -158,7 +178,7 @@ consent, bounded local retention and explicit deletion. Never log page content.
 |---|---|
 | Motion unit tests | Rest, constant velocity, braking, acceleration, paired turns, bias drift, noisy roads, rotations, phone shakes, missing sensors and reversed timestamps. Finite, bounded output; correct sign in all supported rotations. |
 | Interaction | Test taps under dots, scrolling, typing, system back gestures and split screen on API 31, 33, 34, 35, 36 and 37. Zero intercepted touches in supported apps. Test protected surfaces and denied/revoked access. |
-| Lifecycle | Repeat start/pause/stop 100 times. Verify no leaked sensor callbacks, windows or duplicate notifications. Lock, rotate, kill the process, remove the task, revoke access, block the channel and expire a ride while asleep. |
+| Lifecycle | Repeat start/pause/stop 100 times. Verify no leaked sensor callbacks, windows or duplicate notifications. Lock, rotate, kill the process, remove the task, revoke access and block the channel. Verify manual sessions survive long pauses. |
 | Performance | Target 30 fps while moving, 60 fps only if justified; no frame requests at rest. Measure sensor-to-pixel response and missed frames with Perfetto. Compare 60 minutes of reading with/without cues at fixed brightness; target under 3 additional battery percentage points per hour and no sustained thermal increase. |
 | Hardware | Include Pixel, Xiaomi 15 Ultra/HyperOS, Samsung and a mid-range phone. Test both hand orientations, 60/120 Hz, very bright and dark pages, navigation modes, battery saver and OEM background restrictions. |
 | Comfort | First use stationary simulations. Then conduct optional short, supervised passenger-only sessions comparing no cues, Gentle and Default on matched routes. Record voluntary comfort ratings, readability and stop reasons. End immediately on discomfort. Do not infer medical efficacy from a small trial. |
@@ -170,7 +190,7 @@ consent, bounded local retention and explicit deletion. Never log page content.
    behavior is unsafe or disallowed, keep the prototype in-app and reassess.
 2. **Motion prototype:** implement the estimator, deterministic replay fixtures,
    renderer and permission-free preview. Verify direction and settle behavior.
-3. **Ride MVP:** add the supervised foreground service, single overlay, timers,
+3. **Ride MVP:** add the supervised foreground service, single overlay,
    notification controls, permission recovery and emergency stop tests.
 4. **Polish:** add adjustable presets, theme integration, accessible settings,
    Quick Settings tile, onboarding, thermal handling and power measurements.
@@ -182,7 +202,7 @@ consent, bounded local retention and explicit deletion. Never log page content.
    notes, privacy documentation, installer checks and tests. Ship only after
    the acceptance matrix has results. No catalog entry in the planning phase.
 
-Defer automatic ride recognition, Bluetooth triggers, Wear OS controls and
+Defer Bluetooth triggers, Wear OS controls and
 personalized calibration until the manual controls and sensor model are proven.
 
 ### Platform references for implementation

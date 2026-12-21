@@ -177,6 +177,14 @@
       "SupportedAbis": ["arm64-v8a"],
       "Package": "com.colibry.agent",
       "Description": "Chat, work with documents and talk offline using optional local AI models on Android 12 or later."
+    },
+    {
+      "Num": 23,
+      "Dir": "Colibry Dots",
+      "Name": "Dots",
+      "Type": "native",
+      "Package": "com.colibry.dots",
+      "Description": "Curved motion cues for passengers on Android 12 or later. Start and stop rides manually, with no time limit. Works offline."
     }
   ]
 }

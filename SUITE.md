@@ -1,6 +1,6 @@
 # Colibry Suite
 
-A collection of 22 Android apps: 15 Flutter apps and seven native Android projects. [Colibry Center](Colibry%20Center/) is app 20, [Center WearOS](Colibry%20Center%20WearOS/) is app 21 and [Agent](Colibry%20Agent/) is app 22. Older phase notes below are historical, not current runtime certification.
+A collection of 23 Android apps: 15 Flutter apps and eight native Android projects. [Colibry Center](Colibry%20Center/) is app 20, [Center WearOS](Colibry%20Center%20WearOS/) is app 21, [Agent](Colibry%20Agent/) is app 22 and [Dots](Colibry%20Dots/) is app 23. Older phase notes below are historical.
 
 Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate_icons.ps1 -Check` for launcher-source checks. Build and collection tooling reads `apps.json`; Audio and Converter are deprecated. Preview the canonical icon family in `branding/index.html`.
 
@@ -10,7 +10,8 @@ Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate
 
 | App | Package | Status | Key Features |
 |-----|---------|--------|-------------|
-| **Center** | `colibry_center` | Beta | Signed catalog, downloads, installation, daily checks and self-update |
+| **Center** | `colibry_center` | 0.97.0 | Signed catalog, downloads, installation, daily checks and self-update |
+| **Dots** | `com.colibry.dots` | 0.2.0 | Curved passenger motion cues, untimed manual sessions, live preview and Quick Settings |
 | **Center WearOS** | `com.colibry.center.wear` | New | Watch-only signed catalog, installation, daily checks and self-update |
 | **Agent** | `com.colibry.agent` | 0.73.0 | Local models, reviewed tools, CPU/Adreno comparison, Live, Browser-assisted reading and document editing |
 | **Browser** | `zenith_browser` | 0.97.0 | GeckoView tabs, downloads, tracker protection and an expandable Omni page chat |
@@ -115,7 +116,7 @@ Dark, glass, neon. Frosted glass surfaces with saturated accent colors and soft 
 ## Build System
 
 ### `build_all.ps1`
-Select one or more apps (1–22), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes a beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
+Select one or more apps (1–23), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes a beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
 
 ### `collect_arm64.ps1`
 Post-build collector. Copies verified phone (`arm64-v8a`) and watch (`armeabi-v7a`) APKs from local `dist/` to root `dist/`. Missing or stale sources fail collection.
@@ -197,6 +198,7 @@ Zenith/
   Colibry Calendar/              Calendar with events
   Colibry Calculator/            Multi-mode calculator
   Colibry Clock/                 Alarms + world clock
+  Colibry Dots/                  Passenger motion cues
   deprecated/Colibry Converter/             YouTube Music converter
   Colibry Files/                 File manager
   Colibry Gallery/               Photo gallery

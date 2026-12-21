@@ -3,6 +3,7 @@ import re
 import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import unquote
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -10,6 +11,27 @@ ANDROID = '{http://schemas.android.com/apk/res/android}'
 
 
 class BrandingTest(unittest.TestCase):
+    def test_icon_gallery_and_readme_links(self):
+        registry = json.loads((ROOT / 'apps.json').read_text(encoding='utf-8'))
+        projects = [app['Dir'] for app in registry['apps']] + registry['excludedDirectories']
+        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+        gallery = (ROOT / 'branding/index.html').read_text(encoding='utf-8')
+        links = re.findall(r'\[<img src="([^"]+)"[^>]*>\]\(#([^)]+)\)', readme)
+        self.assertEqual(len(links), len(projects))
+        headings = {title.lower().replace(' ', '-') for title in re.findall(r'^### (.+)$', readme, re.M)}
+        targets = {unquote(path): target for path, target in links}
+        for project in projects:
+            name = Path(project).name
+            icon = 'Island' if name == 'Colibry Island' else name
+            path = f'branding/generated/{icon}.png'
+            target = name.removeprefix('Colibry ').replace('WearOS', 'Wear OS').lower().replace(' ', '-')
+            with self.subTest(project=project):
+                self.assertTrue((ROOT / path).is_file())
+                self.assertEqual(targets[path], target)
+                self.assertIn(target, headings)
+                self.assertIn(f'src="generated/{icon}.png"', unquote(gallery))
+                self.assertIn(f'href="generated/{icon}.svg"', unquote(gallery))
+
     def test_launcher_labels_use_short_app_names(self):
         registry = json.loads((ROOT / 'apps.json').read_text(encoding='utf-8'))
         projects = registry['apps'] + [

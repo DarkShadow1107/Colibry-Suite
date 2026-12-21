@@ -4,7 +4,7 @@
 
 Regenerate from any working directory with `python branding/generate_icons.py`. Pillow is required. This only generates branding and launcher resources; it never invokes Flutter or Gradle. `python branding/generate_icons.py --check` validates derivatives without writing them. Preview the suite in `index.html`.
 
-The preview includes the release apps and the Android app projects excluded from release builds. Phone's default `launcher_icon` is refreshed while preset aliases and custom-icon files are preserved.
+The [gallery](index.html) groups Android, Wear OS and archived projects. Edit `gallery.html.in` for layout changes, then regenerate. Each icon opens the full-size PNG; the SVG previews embed the same pixels. Phone's default `launcher_icon` is refreshed while preset aliases and custom-icon files are preserved.
 
 [`backups/amber-object-icons.zip`](backups/amber-object-icons.zip) and [`backups/layered-launcher-icons.zip`](backups/layered-launcher-icons.zip) hold earlier artwork, previews, generators, and launcher resources at their original project-relative paths.
 

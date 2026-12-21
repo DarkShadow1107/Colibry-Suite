@@ -1,0 +1,8 @@
+<resources>
+    <style name="DotsTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">#181614</item>
+        <item name="android:windowBackground">#181614</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#FFAC58</item>
+    </style>
+</resources>
