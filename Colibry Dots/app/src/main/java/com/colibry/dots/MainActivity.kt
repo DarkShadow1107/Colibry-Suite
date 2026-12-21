@@ -167,7 +167,7 @@ class MainActivity : ComponentActivity() {
             if (o.diagnostics) Diagnostics(ride.hz, ride.frameMs, ride.confidence)
         } else {
             if (ride.detail.isNotEmpty() && phase == ride.phase) Note(ride.detail)
-            Text("Two paths of dots bend with turns and shift up or down as the car brakes or accelerates.",
+            Text("Staggered groups of dots move with your phone. Move left, right, up or down and the dots follow across the screen.",
                 style = MaterialTheme.typography.bodyLarge)
             Safety()
             if (!supported) Note("No compatible motion sensors. You can still try the simulated preview.")
@@ -177,14 +177,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         Panel { StrengthControl(o) }
-        Link("Appearance", "${o.pairs} pairs · ${o.size} dp · ${o.tone.title}", Icons.Default.Settings) {
+        Link("Appearance", "${o.groups} groups · ${o.dots} dots each · ${o.size} dp", Icons.Default.Settings) {
             page = Page.STYLE
         }
     }
 
     @Composable private fun BeforeRide(o: Options, overlay: Boolean, notifications: Boolean) {
         Safety()
-        Note("Face forward, hold your phone upright and keep it steady for about two seconds. Recenter if you change your grip.")
+        Note("Motion sensors start with the ride. Hold the phone in your reading position. Tap Recenter if the dots drift while the phone is still.")
         RidePermissions(o, overlay, notifications)
         if (!supported) Note("Requires a working accelerometer or fused motion sensors.")
         Note("There’s no time limit. Pause and resume whenever you like, then tap Stop ride when you’re done.")
@@ -230,9 +230,10 @@ class MainActivity : ComponentActivity() {
             StrengthControl(o)
             Heading("Dot color")
             Choices(Tone.entries, o.tone, { it.title }) { tone -> save { it.copy(tone = tone) } }
-            Adjust("Pairs", o.pairs, 3..6) { n -> save { it.copy(pairs = n) } }
+            GroupControl(o)
+            Adjust("Dots per group", o.dots, 3..6) { n -> save { it.copy(dots = n) } }
             Adjust("Diameter", o.size, 4..10, " dp") { n -> save { it.copy(size = n) } }
-            Adjust("Side margin", o.margin, 8..40, " dp") { n -> save { it.copy(margin = n) } }
+            Adjust("Edge fade", o.edgeFade, 8..40, " dp") { n -> save { it.copy(edgeFade = n) } }
             Adjust("Opacity", o.opacity, 20..100, "%") { n -> save { it.copy(opacity = n) } }
             Toggle("Fade when still", o.fade) { on -> save { it.copy(fade = on) } }
         }
@@ -243,11 +244,16 @@ class MainActivity : ComponentActivity() {
         }
         Panel {
             Toggle("Local diagnostics", o.diagnostics) { on -> save { it.copy(diagnostics = on) } }
-            Note("Show motion sample rate, frame interval, temperature status and calibration confidence. Nothing is recorded.")
+            Note("Show live sensor rate, frame interval, temperature status and sensor readiness. Nothing is recorded.")
         }
         TextButton({ save { Options(asked = it.asked, diagnostics = it.diagnostics) } }) {
             Text("Reset appearance")
         }
+    }
+
+    @Composable private fun GroupControl(o: Options) {
+        Heading("Dot groups")
+        Choices(listOf(5, 6), o.groups, { "$it groups" }) { n -> save { it.copy(groups = n) } }
     }
 
     private var previewReading by mutableStateOf(Reading())
@@ -261,9 +267,9 @@ class MainActivity : ComponentActivity() {
             Preview.LIVE -> "Live motion"
         })
         Note(when (preview) {
-            Preview.STILL -> "Check the dots on both edges. Choose a slow demo or use your phone’s motion sensors."
-            Preview.DEMO -> "Watch the paths curve left, then right. They move down with acceleration and up with braking. No sensors are in use."
-            Preview.LIVE -> previewReading.cue.hint.ifBlank { "Live sensor data. Rest the phone to let the dots settle." }
+            Preview.STILL -> "Each group sits slightly higher or lower than its neighbors. Try the demo or use live sensors."
+            Preview.DEMO -> "The groups travel left, right, down and up. As one leaves the screen, another enters from the opposite edge. This demo uses no sensors."
+            Preview.LIVE -> previewReading.cue.hint.ifBlank { "Move the phone gently left, right, up or down. The dots follow your movement and settle when you stop." }
         })
         if (preview == Preview.STILL) {
             Primary("Play slow demo") { preview = Preview.DEMO }
@@ -278,7 +284,7 @@ class MainActivity : ComponentActivity() {
             Diagnostics(previewReading.hz, frameMs, (previewReading.cue.confidence * 100).roundToInt())
         Panel {
             StrengthControl(o)
-            Adjust("Side margin", o.margin, 8..40, " dp") { n -> save { it.copy(margin = n) } }
+            GroupControl(o)
         }
         Panel {
             Heading("A quiet stretch of road")
@@ -322,7 +328,7 @@ class MainActivity : ComponentActivity() {
                     preview = Preview.STILL
                     toast("Motion sensors unavailable.")
                 }
-            } else if (mode == Preview.STILL) layer.show(Cue(confidence = 1f, hint = ""))
+            } else if (mode == Preview.STILL) layer.showStill()
             // A 180° rotation need not recreate the activity.
             val displays = getSystemService(DisplayManager::class.java)
             val listener = object : DisplayManager.DisplayListener {
@@ -337,6 +343,7 @@ class MainActivity : ComponentActivity() {
                 if (source != null) displays.unregisterDisplayListener(listener)
                 source?.close()
                 layer.simulate(false)
+                layer.show(Cue())
                 previewReading = Reading()
             }
         }
@@ -357,15 +364,15 @@ class MainActivity : ComponentActivity() {
         val power = getSystemService(PowerManager::class.java)
         val heat = listOf("Normal", "Light", "Moderate", "Severe", "Critical", "Emergency", "Shutdown")
             .getOrNull(power.currentThermalStatus) ?: "Unknown"
-        Note("$hz Hz · Last frame $frame ms · Heat: $heat · Confidence $confidence%")
+        Note("$hz Hz · Last frame $frame ms · Heat: $heat · Sensors $confidence% ready")
     }
 
     @Composable private fun Information() {
         Safety()
         Panel {
             Heading("How it works")
-            Note("The upper dots bend toward a turn while the lower dots stay near their starting point. The paths straighten as the car settles. This is a comfort aid with no guarantee of relief or medical benefit.")
-            Note("Dots cannot tell who is driving or always distinguish a turn from hand movement. Use Gentler if the motion feels strong.")
+            Note("The dots move together in the direction your phone moves across the screen. They can cross the entire display and reappear on the other side. Motion sensors detect changes in speed, so the dots settle during steady travel.")
+            Note("Dots cannot tell who is driving or always distinguish vehicle motion from hand movement. Use Gentler if the motion feels strong. This comfort aid cannot guarantee relief or medical benefit.")
         }
         Panel {
             Heading("Private by design")

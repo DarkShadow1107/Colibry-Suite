@@ -14,11 +14,9 @@ internal class CueView(context: Context) :
     private val core = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rim = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clock = Choreographer.getInstance()
-    private val xSpring = Spring()
-    private val ySpring = Spring()
+    private val flow = DotFlow()
     private val alphaSpring = Spring()
     private var insets = Insets.NONE
-    private val positions = FloatArray(6)
     private var lastFrame = 0L
     private var queued = false
     private var target = Cue()
@@ -32,7 +30,6 @@ internal class CueView(context: Context) :
         set(value) {
             if (field == value) return
             field = value
-            layoutDots()
             updateIdle()
             schedule()
         }
@@ -44,7 +41,6 @@ internal class CueView(context: Context) :
         setOnApplyWindowInsetsListener { _, window ->
             insets = window.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or
                 WindowInsets.Type.ime() or WindowInsets.Type.mandatorySystemGestures())
-            layoutDots()
             invalidate()
             window
         }
@@ -58,7 +54,7 @@ internal class CueView(context: Context) :
         if (cue.ready || cue.confidence > 0f || alphaSpring.position > 0f) schedule()
     }
 
-    private fun still() = target.ready && abs(target.x) + abs(target.y) < .012f
+    private fun still() = target.ready && target.x == 0f && target.y == 0f
     private fun updateIdle() {
         removeCallbacks(dim)
         idle = false
@@ -68,8 +64,15 @@ internal class CueView(context: Context) :
     fun simulate(enabled: Boolean) {
         if (enabled == (demoStart != 0L)) return
         demoStart = if (enabled) SystemClock.elapsedRealtime() else 0L
+        flow.reset()
         show(Cue(confidence = 1f, hint = ""))
         updateIdle()
+        schedule()
+    }
+
+    fun showStill() {
+        flow.reset()
+        show(Cue(confidence = 1f, hint = ""))
         schedule()
     }
 
@@ -98,17 +101,15 @@ internal class CueView(context: Context) :
         queued = false
         if (!isAttachedToWindow) return
         val interval = frameTimeNanos - lastFrame
-        if (interval < if (batterySaver) 60_000_000L else 30_000_000L) {
+        if (interval < if (batterySaver) 30_000_000L else 15_000_000L) {
             schedule()
             return
         }
-        val dt = if (lastFrame == 0L || interval > 180_000_000L) .033f else interval * 1e-9f
+        val dt = if (lastFrame == 0L || interval > 100_000_000L) .016f else interval * 1e-9f
         lastFrame = frameTimeNanos
         frameMs = (dt * 1000).roundToInt()
         if (demoStart != 0L) target = demoCue((SystemClock.elapsedRealtime() - demoStart) / 1000f)
-        val rate = if (options.strength == Strength.GENTLE) 12f else 23f
-        val movingX = xSpring.move(target.x * options.strength.gain, dt, rate)
-        val movingY = ySpring.move(target.y * options.strength.gain, dt, rate)
+        val moving = flow.advance(target, dt, options.strength.gain)
         val alpha = when {
             !target.ready -> if (target.confidence > 0f) .18f else 0f
             idle -> .16f
@@ -116,53 +117,44 @@ internal class CueView(context: Context) :
         }
         val fading = alphaSpring.move(alpha, dt, if (idle) 5f else 13f)
         invalidate()
-        if (movingX || movingY || fading || demoStart != 0L) schedule()
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = layoutDots()
-    private fun layoutDots() {
-        val h = height - insets.top - insets.bottom
-        for (i in 0 until options.pairs) {
-            val fraction = if (options.pairs == 4) DEFAULT_Y[i] else .16f + .68f * i / (options.pairs - 1)
-            positions[i] = insets.top + h * fraction
-        }
+        // A constant sensor value still means continuous travel. At rest leave
+        // the dots where they stopped and wake on the next reading or fade.
+        if (moving || fading || demoStart != 0L) schedule()
     }
 
     override fun onDraw(canvas: Canvas) {
         if (alphaSpring.position <= 0f) return
         val dp = resources.displayMetrics.density
         val radius = options.size * dp * .5f
-        val left = insets.left + radius + dp
-        val right = width - insets.right - radius - dp
-        val band = width * .125f - radius
-        val top = insets.top + radius
-        val bottom = height - insets.bottom - radius
-        if (band <= left || width - band >= right || bottom - top < radius * options.pairs * 4f) return
-        val dy = ySpring.position * dp * 16f
-        val margin = options.margin * dp
-        val leftBase = margin.coerceIn(left, band)
-        val rightBase = (width - margin).coerceIn(width - band, right)
+        val left = insets.left.toFloat()
+        val top = insets.top.toFloat()
+        val w = width - insets.right - left
+        val h = height - insets.bottom - top
+        if (w < radius * 2 * options.groups || h < radius * 2 * options.dots) return
+        val fadeWidth = min(options.edgeFade * dp, min(w / options.groups, h / options.dots) * .45f)
         core.color = if (options.tone == Tone.DARK) Color.BLACK else Color.WHITE
         rim.color = Color.BLACK
-        core.alpha = (alphaSpring.position * options.opacity * 2.55f).roundToInt().coerceIn(0, 255)
-        rim.alpha = core.alpha
+        val alpha = alphaSpring.position * options.opacity * 2.55f
         val dual = options.tone == Tone.DUAL
         val inner = if (dual) radius - .9f * dp else radius
-        for (i in 0 until options.pairs) {
-            val bend = pathOffset(i, options.pairs, xSpring.position) * dp
-            val x1 = (leftBase + bend).coerceIn(left, band)
-            val x2 = (rightBase + bend).coerceIn(width - band, right)
-            val y = (positions[i] + dy).coerceIn(top, bottom)
-            if (dual) {
-                canvas.drawCircle(x1, y, radius, rim)
-                canvas.drawCircle(x2, y, radius, rim)
+        val restore = canvas.save()
+        canvas.clipRect(left, top, left + w, top + h)
+        for (group in 0 until options.groups) {
+            val x = flow.column(group, options.groups) * w
+            val side = min(x, w - x)
+            for (dot in 0 until options.dots) {
+                val y = flow.row(group, options.groups, dot, options.dots) * h
+                val edge = min(side, min(y, h - y))
+                core.alpha = (alpha * min(1f, edge / fadeWidth)).roundToInt().coerceIn(0, 255)
+                if (dual) {
+                    rim.alpha = core.alpha
+                    canvas.drawCircle(left + x, top + y, radius, rim)
+                }
+                canvas.drawCircle(left + x, top + y, inner, core)
             }
-            canvas.drawCircle(x1, y, inner, core)
-            canvas.drawCircle(x2, y, inner, core)
         }
+        canvas.restoreToCount(restore)
     }
-
-    companion object { private val DEFAULT_Y = floatArrayOf(.16f, .38f, .62f, .84f) }
 }
 
 internal class CueWindow(context: Context) : AutoCloseable {

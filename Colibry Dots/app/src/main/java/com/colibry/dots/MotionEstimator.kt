@@ -7,96 +7,121 @@ internal data class Vec(val x: Float, val y: Float, val z: Float) {
     operator fun minus(v: Vec) = Vec(x - v.x, y - v.y, z - v.z)
     operator fun times(gain: Float) = Vec(x * gain, y * gain, z * gain)
     fun dot(v: Vec) = x * v.x + y * v.y + z * v.z
-    fun cross(v: Vec) = Vec(y * v.z - z * v.y, z * v.x - x * v.z, x * v.y - y * v.x)
     val length get() = sqrt(dot(this))
     companion object { val ZERO = Vec(0f, 0f, 0f) }
 }
 
 internal data class Cue(
     val x: Float = 0f, val y: Float = 0f, val confidence: Float = 0f,
-    val hint: String = "Hold your phone steady in your reading position"
+    val hint: String = "Connecting to motion sensors"
 ) {
     val ready get() = confidence >= 1f
 }
 
+/** Android sensor axes are fixed to natural orientation. Canvas Y increases downward. */
+internal fun screenMotion(linear: Vec, rotation: Int): Vec = when (rotation) {
+    0 -> Vec(linear.x, -linear.y, 0f)
+    1 -> Vec(-linear.y, -linear.x, 0f)
+    2 -> Vec(-linear.x, linear.y, 0f)
+    3 -> Vec(linear.y, linear.x, 0f)
+    else -> error("Invalid display rotation")
+}
+
 /**
- * All vectors are in Android sensor coordinates. Gravity points up at rest.
- * The passenger looks over the phone in the direction of travel. Projecting
- * onto the horizontal plane removes vertical bumps and tolerates a tilted grip.
+ * A hand movement usually ends with an opposite acceleration. Accumulate its
+ * short impulse so slowing to a stop doesn't immediately send the dots back.
+ * Forget the estimate quickly at rest; a phone cannot measure constant speed.
  */
+private class MotionAxis {
+    private var impulse = 0f
+    private var quiet = 0f
+
+    fun reset() {
+        impulse = 0f
+        quiet = 0f
+    }
+
+    fun update(acceleration: Float, dt: Float): Float {
+        if (abs(acceleration) <= .10f) {
+            quiet += dt
+            if (quiet > .08f) impulse *= exp(-16f * dt)
+        } else {
+            quiet = 0f
+            val delta = (acceleration - sign(acceleration) * .10f) * min(dt, .064f)
+            // Limit how much history can delay a real direction change.
+            // Equal start and stop impulses cancel before saturation.
+            impulse = (impulse + delta).coerceIn(-.42f, .42f)
+        }
+        if (abs(impulse) < .003f && quiet > .08f) impulse = 0f
+        return if (abs(impulse) <= .012f) 0f else tanh(impulse / .28f)
+    }
+}
+
+/** Cue x/y are signed flow rates, never absolute dot positions. */
 internal class MotionEstimator {
     private var last = 0L
     private var rotation = -1
-    private var since = 0L
     private var samples = 0
-    private var neutral = Vec.ZERO
     private var bias = Vec.ZERO
-    private var filtered = Vec.ZERO
+    private var measuringBias = true
+    private val horizontal = MotionAxis()
+    private val vertical = MotionAxis()
     private var previous = Vec.ZERO
     private var before = Vec.ZERO
     private var output = Cue()
 
-    fun reset(hint: String = "Hold your phone steady for two seconds"): Cue {
-        since = 0L
+    fun reset(hint: String = "Connecting to motion sensors"): Cue {
         samples = 0
-        neutral = Vec.ZERO
-        filtered = Vec.ZERO
+        horizontal.reset()
+        vertical.reset()
         bias = Vec.ZERO
+        measuringBias = true
         previous = Vec.ZERO
         before = Vec.ZERO
         output = Cue(hint = hint)
         return output
     }
 
-    fun sample(ns: Long, rotation: Int, gravity: Vec, linear: Vec, angularSpeed: Float = 0f): Cue {
+    fun sample(ns: Long, rotation: Int, gravity: Vec?, linear: Vec, angularSpeed: Float = 0f): Cue {
         if (ns <= last) return output
         val dt = (ns - last) * 1e-9f
         if (this.rotation != rotation || dt > .25f) reset()
         this.rotation = rotation
         last = ns
-        val g = gravity.length
-        if (g !in 7.5f..12f || !linear.length.isFinite() || !angularSpeed.isFinite()) return reset()
-        val up = gravity * (1f / g)
-        val across = when (rotation) {
-            0 -> Vec(1f, 0f, 0f)
-            1 -> Vec(0f, 1f, 0f)
-            2 -> Vec(-1f, 0f, 0f)
-            3 -> Vec(0f, -1f, 0f)
-            else -> return reset()
-        }
-        val horizontal = across - up * up.dot(across)
-        if (horizontal.length < .65f || abs(up.z) > .94f) return reset("Hold the phone more upright")
-        val right = horizontal * (1f / horizontal.length)
-        val forward = up.cross(right)
-        if (forward.z > -.25f) return reset("Turn your phone upright")
-        if (angularSpeed > 1.15f || linear.length > 8f ||
-            (samples > 0 && neutral.dot(up) < .91f)) return reset("Grip changed · hold steady to recenter")
+        if (rotation !in 0..3 || (gravity != null && gravity.length !in 7.5f..12f) ||
+            !linear.length.isFinite() || !angularSpeed.isFinite()) return reset()
+        if (angularSpeed > 2.5f || linear.length > 16f) return reset("Waiting for the phone to settle")
 
-        if (!output.ready) {
-            if (linear.length > .55f || angularSpeed > .26f ||
-                (samples > 0 && neutral.dot(up) < .995f)) return reset("Wait for a steady moment")
-            if (samples == 0) { since = ns; neutral = up }
-            samples++
-            bias += (linear - bias) * (1f / samples)
-            val progress = min((ns - since) / 2_000_000_000f, samples / 16f).coerceIn(0f, 1f)
-            output = Cue(confidence = progress, hint = if (progress < 1f) "Hold steady for two seconds" else "")
-            return output
+        // Estimate a small startup offset only when the first samples are quiet.
+        // Already moving? Start with zero bias instead of waiting for a stop.
+        val screen = screenMotion(linear, rotation)
+        if (measuringBias) {
+            if (samples >= 8 || screen.length > .22f || angularSpeed > .26f) measuringBias = false
+            else bias += (screen - bias) * (1f / (samples + 1))
         }
-
-        // A three-sample median rejects isolated spikes. Never adapt bias
-        // while active: a long corner is meaningful acceleration.
-        val a = linear - bias
+        if (samples < 8) samples++
+        // A small motion during startup can look like sensor bias. A genuine
+        // zero on either axis must still stop that axis, even in this case.
+        fun corrected(raw: Float, offset: Float) = if (abs(raw) <= .10f) 0f else raw - offset
+        val a = Vec(corrected(screen.x, bias.x), corrected(screen.y, bias.y), 0f)
         fun median(x: Float, y: Float, z: Float) = max(min(x, y), min(max(x, y), z)).coerceIn(-4f, 4f)
-        val clean = Vec(median(a.x, previous.x, before.x), median(a.y, previous.y, before.y),
-            median(a.z, previous.z, before.z))
+        val x = median(a.x, previous.x, before.x)
+        val y = median(a.y, previous.y, before.y)
         before = previous
         previous = a
-        filtered += (clean - filtered) * (1f - exp(-12.57f * dt))
-        // Keep zero stable: data class equality distinguishes -0f from +0f.
-        fun map(value: Float) = if (abs(value) <= .10f) 0f else
-            sign(value) * tanh((abs(value) - .10f) / 1.5f)
-        // The path points into the turn. Screen Y grows down, so braking moves up.
-        output = Cue(map(filtered.dot(right)), map(filtered.dot(forward)), 1f, "")
+        if (samples == 1) {
+            output = Cue(confidence = .5f)
+        } else {
+            // Drop the previous axis when the phone changes direction by 90°.
+            // Letting it coast during the new movement would round the corner.
+            val across = abs(x) > .10f && abs(y) < abs(x) * .2f
+            val along = abs(y) > .10f && abs(x) < abs(y) * .2f
+            if (across) vertical.reset()
+            if (along) horizontal.reset()
+            val dx = horizontal.update(if (along) 0f else x, dt)
+            val dy = vertical.update(if (across) 0f else y, dt)
+            output = Cue(dx, dy, 1f, "")
+        }
         return output
     }
 }
@@ -124,12 +149,6 @@ internal class Spring {
 
 internal fun safeWindowAlpha(maximum: Float): Float? =
     (maximum - .05f).takeIf { it.isFinite() && it > .05f }?.coerceAtMost(.75f)
-
-/** Horizontal offset in dp along a quadratic road, from horizon to near edge. */
-internal fun pathOffset(row: Int, pairs: Int, turn: Float): Float {
-    val ahead = 1f - row.toFloat() / (pairs - 1)
-    return turn.coerceIn(-1.45f, 1.45f) * (1f + 12f * ahead * ahead)
-}
 
 internal fun demoCue(elapsedSeconds: Float): Cue {
     val t = elapsedSeconds % 16f

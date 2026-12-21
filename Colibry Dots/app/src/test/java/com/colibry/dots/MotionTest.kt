@@ -14,22 +14,63 @@ class MotionTest {
     }
 
     @Test fun signsAndBoundsInEveryRotation() {
-        val right = listOf(Vec(1f, 0f, 0f), Vec(0f, 1f, 0f), Vec(-1f, 0f, 0f), Vec(0f, -1f, 0f))
+        // Sensor vectors for movement toward the display's right and top.
+        val right = listOf(Vec(1f, 0f, 0f), Vec(0f, -1f, 0f), Vec(-1f, 0f, 0f), Vec(0f, 1f, 0f))
+        val top = listOf(Vec(0f, 1f, 0f), Vec(1f, 0f, 0f), Vec(0f, -1f, 0f), Vec(-1f, 0f, 0f))
         for (r in 0..3) {
-            val g = right[(r + 1) % 4] * 9.81f
+            val g = top[r] * 9.81f
             fun advance(a: Vec): Cue {
                 repeat(40) { sample(a, g, r) }
                 return sample(a, g, r)
             }
             assertFalse(sample(Vec.ZERO, g, r).ready)
-            repeat(101) { sample(Vec.ZERO, g, r) }
             assertTrue(advance(Vec.ZERO).ready)
             assertTrue(advance(right[r] * 2f).x > .7f)
             assertTrue(advance(right[r] * -2f).x < -.7f)
-            assertTrue(advance(Vec(0f, 0f, -2f)).y > .7f)
-            assertTrue(advance(Vec(0f, 0f, 2f)).y < -.7f)
+            assertEquals(0f, advance(Vec.ZERO).x, 0f)
+            assertTrue(advance(top[r] * 2f).y < -.7f)
+            assertTrue(advance(top[r] * -2f).y > .7f)
             assertEquals(0f, advance(Vec.ZERO).y, 0f)
+            assertEquals(Cue(0f, 0f, 1f, ""), advance(Vec(0f, 0f, 2f)))
         }
+    }
+
+    @Test fun startsDuringMotionWithoutQuietOrUprightGate() {
+        val left = Vec(-2f, 0f, 0f)
+        assertFalse(estimator.sample(20_000_000L, 0, null, left).ready)
+        val moving = estimator.sample(40_000_000L, 0, null, left)
+        assertTrue(moving.ready && moving.x < 0f && moving.y == 0f)
+        val flat = Vec(0f, 0f, 9.81f)
+        assertTrue(estimator.sample(60_000_000L, 0, flat, left).x < 0f)
+        assertFalse(estimator.sample(80_000_000L, 1, flat, left).ready)
+        val rotated = estimator.sample(100_000_000L, 1, flat, left)
+        assertTrue(rotated.x == 0f && rotated.y > 0f)
+    }
+
+    @Test fun movingThenStoppingDoesNotReplayTheMovementBackwards() {
+        repeat(10) { sample() }
+        repeat(8) {
+            val cue = sample(Vec(-2f, .2f, .3f))
+            assertTrue(cue.x <= 0f)
+            assertEquals(0f, cue.y, 0f)
+        }
+        repeat(8) {
+            val cue = sample(Vec(2f, -.2f, -.3f))
+            assertTrue(cue.x <= 0f)
+            assertEquals(0f, cue.y, 0f)
+        }
+        repeat(20) { assertEquals(0f, sample().x, 0f) }
+    }
+
+    @Test fun changingAxesTurnsASquareCorner() {
+        repeat(10) { sample() }
+        repeat(8) { sample(Vec(2f, 0f, 0f)) }
+        assertTrue(sample(Vec(2f, 0f, 0f)).x > 0f)
+        repeat(8) {
+            val cue = sample(Vec(.1f, 2f, 0f))
+            assertTrue(cue.x == 0f || cue.y == 0f)
+        }
+        assertTrue(sample(Vec(0f, 2f, 0f)).y < 0f)
     }
 
     @Test fun biasNoiseAndPotholes() {
@@ -54,9 +95,8 @@ class MotionTest {
         time += 300_000_000
         assertFalse(sample().ready)
         repeat(110) { sample() }
-        assertFalse(sample(speed = 2f).ready)
+        assertFalse(sample(speed = 3f).ready)
         assertFalse(sample(g = Vec.ZERO).ready)
-        assertFalse(sample(g = Vec(0f, 0f, 9.81f)).ready)
         assertFalse(sample(Vec(Float.NaN, 0f, 0f)).ready)
         repeat(110) { sample() }
         assertTrue(sample().ready)
@@ -78,7 +118,7 @@ class MotionTest {
 
     @Test fun unevenTimingMaintainsSignAndRecoversAfterSensorLoss() {
         repeat(110) { sample() }
-        val acceleration = Vec(-1.6f, 0f, 1.8f)
+        val acceleration = Vec(-1.6f, 1.8f, 0f)
         repeat(60) {
             time += if (it % 2 == 0) 10_000_000L else 40_000_000L
             val result = estimator.sample(time, 0, up, acceleration)
@@ -87,7 +127,7 @@ class MotionTest {
         }
         assertTrue(sample(acceleration).x < -.6f)
         assertFalse(estimator.reset("Sensor lost").ready)
-        repeat(100) { assertFalse(sample().ready) }
+        assertFalse(sample().ready)
         assertTrue(sample().ready)
         assertFalse(sample(g = Vec(Float.POSITIVE_INFINITY, 0f, 0f)).ready)
         assertFalse(sample(rotation = -1).ready)
@@ -110,18 +150,53 @@ class MotionTest {
         assertEquals(0f, demoCue(15f).y, 0f)
     }
 
-    @Test fun curvesLeadIntoTheTurnAndStraighten() {
-        for (pairs in 3..6) {
-            val left = (0 until pairs).map { pathOffset(it, pairs, demoCue(2f).x) }
-            val right = (0 until pairs).map { pathOffset(it, pairs, demoCue(6f).x) }
-            assertTrue(left.zipWithNext().all { (a, b) -> a < b && b < 0f })
-            assertTrue(left[1] - left[0] > left.last() - left[pairs - 2])
-            for (row in left.indices) {
-                assertEquals(-left[row], right[row], .001f)
-                assertEquals(0f, pathOffset(row, pairs, demoCue(15f).x), 0f)
-                assertTrue(abs(pathOffset(row, pairs, 5f)) <= 19f)
+    @Test fun staggerSurvivesEveryWrapAndTravelIsStraight() {
+        for (groups in 5..6) for (dots in 3..6) {
+            val field = DotFlow()
+            val initialX = List(groups) { field.column(it, groups) }
+            val initialY = List(groups) { group -> List(dots) { field.row(group, groups, it, dots) } }
+            for (group in 0 until groups) {
+                val next = (group + 1) % groups
+                assertTrue(initialY[group].none { y -> initialY[next].any { abs(y - it) < .001f } })
+            }
+            for (sign in listOf(1f, -1f)) {
+                val crossings = mutableListOf<Int>()
+                repeat(100) { frame ->
+                    val before = List(groups) { field.column(it, groups) }
+                    assertTrue(field.advance(Cue(sign, 0f, 1f), .0125f, 1f))
+                    for (group in 0 until groups) {
+                        val x = field.column(group, groups)
+                        val expected = initialX[group] + sign * .01f * (frame + 1)
+                        assertEquals(0f, Math.IEEEremainder((x - expected).toDouble(), 1.0).toFloat(), .0001f)
+                        if (abs(x - before[group]) > .5f) crossings.add(group)
+                        for (dot in 0 until dots)
+                            assertEquals(initialY[group][dot], field.row(group, groups, dot, dots), 0f)
+                    }
+                }
+                val order = (0 until groups).toList()
+                assertEquals(if (sign > 0) order.reversed() else order, crossings)
+                field.reset()
             }
         }
+    }
+
+    @Test fun verticalFlowIsFrameRateIndependentAndStopsInPlace() {
+        val field = DotFlow()
+        val slow = DotFlow()
+        val up = Cue(0f, -1f, 1f)
+        val x = field.column(0, 6)
+        val y = field.row(0, 6, 0, 4)
+        repeat(60) { field.advance(up, 1f / 60f, 1f) }
+        repeat(30) { slow.advance(up, 1f / 30f, 1f) }
+        val end = field.row(0, 6, 0, 4)
+        assertEquals(y + .2f, end, .0001f)
+        assertEquals(end, slow.row(0, 6, 0, 4), .0001f)
+        assertEquals(x, field.column(0, 6), 0f)
+        assertFalse(field.advance(Cue(confidence = 1f), .02f, 1f))
+        assertFalse(field.advance(Cue(1f, 1f, 0f), .02f, 1f))
+        assertEquals(end, field.row(0, 6, 0, 4), 0f)
+        repeat(60) { field.advance(Cue(0f, 1f, 1f), 1f / 60f, 1f) }
+        assertEquals(y, field.row(0, 6, 0, 4), .0001f)
     }
 
     @Test fun permissionAndLifetime() {

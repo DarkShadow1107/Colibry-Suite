@@ -16,7 +16,7 @@ for cache locations, offline operation, licensing and device checks before
 publication. The release checker rejects unexpected permissions or missing
 compiler payloads. Include Android Center for first discovery.
 
-Dots `0.2.0+2` and Android Center `0.98.0+102` can be built together with
+Dots `0.3.0+3` and Android Center `0.98.0+102` can be built together with
 `./build_all.ps1 -Selection '20,23' -LocalOnly`. The phone catalog uses
 `Colibry-Dots-arm64-v8a.apk`. Include the updated Android Center with the
 first Dots publication after the [passenger safety checks](Colibry%20Dots/PLAN.md)

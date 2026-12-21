@@ -22,7 +22,6 @@ internal class SensorSource(
     private val attitude = sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
     private val raw = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val linear = sensors.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-        ?.takeIf { gravitySensor != null || attitude != null }
     private val thread = HandlerThread("Dots sensors")
     private val main = Handler(Looper.getMainLooper())
     private val scheduled = AtomicBoolean()
@@ -48,9 +47,7 @@ internal class SensorSource(
         fun supported(context: Context): Boolean {
             val sm = context.getSystemService(SensorManager::class.java)
             return sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null ||
-                (sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null &&
-                    (sm.getDefaultSensor(Sensor.TYPE_GRAVITY) != null ||
-                        sm.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) != null))
+                sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION) != null
         }
     }
 
@@ -58,11 +55,13 @@ internal class SensorSource(
         thread.start()
         val worker = Handler(thread.looper)
         fun listen(sensor: Sensor?) = sensor != null && sensors.registerListener(this, sensor, 20_000, 0, worker)
-        val orientation = listen(attitude)
-        val fusedGravity = listen(gravitySensor)
-        if (!((orientation || fusedGravity) && listen(linear)) && !listen(raw)) {
-            close()
-            return false
+        listen(attitude)
+        if (!listen(linear)) {
+            listen(gravitySensor)
+            if (!listen(raw)) {
+                close()
+                return false
+            }
         }
         worker.post(object : Runnable {
             override fun run() {
@@ -122,14 +121,16 @@ internal class SensorSource(
         val rotationFresh = abs(now - lastAngle) < 250_000_000L
         val pose = tilt?.takeIf { rotationFresh }
         val fused = gravity?.takeIf { abs(now - lastGravity) < 250_000_000L } ?: pose
-        // On accelerometer-only devices, estimate gravity with a slow filter.
-        // Do not feed stale orientation back into the fused linear stream.
-        val rawSample = e.sensor.type == Sensor.TYPE_ACCELEROMETER
-        val g = fused ?: if (rawSample) {
-            val old = gravity
-            (if (old == null || dt > .25f) vector else old + (vector - old) * (1f - exp(-dt / 1.4f)))
-                .also { gravity = it }
-        } else return
+        // Fused linear acceleration already excludes gravity. A missing or
+        // delayed orientation stream must never block those real-time samples.
+        val a = if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) {
+            val g = fused ?: run {
+                val old = gravity
+                (if (old == null || dt > .25f) vector else old + (vector - old) * (1f - exp(-dt / 1.4f)))
+                    .also { gravity = it }
+            }
+            vector - g
+        } else vector
         lastGood = SystemClock.elapsedRealtime()
         if (startNs == 0L) startNs = now
         count++
@@ -138,10 +139,7 @@ internal class SensorSource(
             startNs = now
             count = 0
         }
-        val a = if (rawSample) vector - g else vector
-        // Use the rotation vector for the current reading axes, and measured
-        // gravity for removing the stationary component of raw acceleration.
-        offer(Reading(estimator.sample(now, displayRotation, pose ?: g, a, if (rotationFresh) speed else 0f), hz))
+        offer(Reading(estimator.sample(now, displayRotation, fused, a, if (rotationFresh) speed else 0f), hz))
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

@@ -12,7 +12,7 @@ Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate
 |-----|---------|--------|-------------|
 | **Center** | `colibry_center` | 0.98.0 | Signed catalog, downloads, installation, daily checks and self-update |
 | **Coder** | `com.colibry.coder` | 0.1.0 | Offline code editor, multi-file tasks, SQL, Python, interactive web preview and experimental browser compilers |
-| **Dots** | `com.colibry.dots` | 0.2.0 | Curved passenger motion cues, untimed manual sessions, live preview and Quick Settings |
+| **Dots** | `com.colibry.dots` | 0.3.0 | Staggered groups follow phone motion across the screen, with untimed manual rides, live preview and Quick Settings |
 | **Center WearOS** | `com.colibry.center.wear` | New | Watch-only signed catalog, installation, daily checks and self-update |
 | **Agent** | `com.colibry.agent` | 0.73.0 | Local models, reviewed tools, CPU/Adreno comparison, Live, Browser-assisted reading and document editing |
 | **Browser** | `zenith_browser` | 0.98.0 | GeckoView tabs, private Coder previews, downloads, tracker protection and an expandable Omni page chat |

@@ -124,14 +124,14 @@ Use an external monitor as a workspace while the phone remains available for con
 
 **23 · Android 12+ · `com.colibry.dots`**
 
-Two dotted paths follow the screen edges while a passenger reads. The upper dots bend left or right into a turn, the lower dots move less and both paths straighten as motion settles. Acceleration moves the paths down; braking moves them up.
+Start a ride to follow phone motion in real time. Move the phone left, right, up or down and five or six staggered groups of dots travel in that direction in straight lines. As each group leaves the screen, another enters from the opposite edge. The dots settle when the phone is still or traveling at constant speed.
 
 **For passengers only. Never use while driving.** If you feel worse, stop the dots, put your phone down and look outside.
 
 | Step | What to do |
 |---|---|
-| Preview | Compare still dots, a simulated ride and live sensors without granting overlay access. Adjust strength, size, spacing, contrast, opacity and idle fading. |
-| Start | Allow **Display over other apps** and **Ride controls** notifications. Confirm you are a passenger, face forward and hold the phone steady for two seconds. |
+| Preview | Compare still dots, a four-direction demo and live sensors without granting overlay access. Appearance starts with six groups of four dots. Change the group count, dots per group, strength, size, contrast, opacity and fading. |
+| Start | Allow **Display over other apps** and **Ride controls** notifications. Confirm you are a passenger. Live motion sensing starts with the ride. |
 | During a ride | Pause, resume, recenter or stop. The Quick Settings tile stops an active ride or opens the passenger check. Rides and pauses have no preset time limit. |
 | Privacy and safety | Each ride starts manually. The phone processes motion in memory without GPS, Google Play services or a ride history. Locking the phone or severe heat suspends the cues. |
 
@@ -469,7 +469,7 @@ The [suite overview](SUITE.md) covers 15 Flutter projects and nine native Androi
 | Repository area | Purpose |
 |---|---|
 | [`apps.json`](apps.json) | Stable project numbers for the build menu, Android package IDs, device targets and catalog descriptions |
-| Each app's `releases/` folder | Independent version names, version codes and user-facing changes. For example, see [Dots 0.2.0+2](Colibry%20Dots/releases/0.2.0+2.md). |
+| Each app's `releases/` folder | Independent version names, version codes and user-facing changes. For example, see [Dots 0.3.0+3](Colibry%20Dots/releases/0.3.0+3.md). |
 | [`packages/zenith_ui`](packages/zenith_ui/) | Shared Flutter components, themes and typography |
 | [`packages/center_android`](packages/center_android/) | Android catalog and installation code used by both Center clients |
 | [`branding/`](branding/) | Launcher artwork, the icon generator and an [offline gallery](branding/index.html) to open locally |

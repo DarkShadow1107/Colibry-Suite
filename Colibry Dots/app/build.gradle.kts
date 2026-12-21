@@ -20,8 +20,8 @@ android {
         minSdk = 31
         targetSdk = 36
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 2
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.2.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 3
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.3.0"
     }
     buildFeatures { compose = true }
     // Include the suite's offline typeface and its OFL license.

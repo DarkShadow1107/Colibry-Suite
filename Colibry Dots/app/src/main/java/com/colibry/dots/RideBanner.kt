@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 @Composable internal fun RideBanner(phase: Phase, options: Options) {
+    val field = remember { DotFlow() }
     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
         .background(Brush.linearGradient(listOf(Color(0xFF221C2F), Color(0xFF643B42), Color(0xFFCE6B32))))) {
         Canvas(Modifier.matchParentSize()) {
@@ -48,16 +49,17 @@ import androidx.compose.ui.unit.dp
             drawRoundRect(Color(0xFF171623), origin, bounds, corner)
             drawRoundRect(Color(0xFFFFCE96), origin, bounds, corner, style = Stroke(2*u))
             drawRoundRect(Color(0xFFA48077), Offset(cx - 9*u, cy - 61*u), Size(18*u, 3*u), CornerRadius(2*u))
-            for (i in 0..3) {
-                val y = cy + (-38 + i * 25)*u
-                val bend = pathOffset(i, 4, -.4f) * u
-                drawCircle(Color(0xFFFFD49D), 3.2f*u, Offset(cx - 27*u + bend, y))
-                drawCircle(Color(0xFFFFD49D), 3.2f*u, Offset(cx + 27*u + bend, y))
-            }
             for (i in 0..5) {
                 val length = if (i == 2 || i == 5) 19f else 32f
                 drawRoundRect(Color(0xFF695961), Offset(cx - 16*u, cy + (-27 + i*10)*u),
                     Size(length*u, 3*u), CornerRadius(2*u))
+            }
+            for (group in 0 until options.groups) {
+                val x = cx + (field.column(group, options.groups) - .5f) * 68f * u
+                for (dot in 0 until options.dots) {
+                    val y = cy + (field.row(group, options.groups, dot, options.dots) - .5f) * 108f * u
+                    drawCircle(Color(0xFFFFD49D), 1.9f * u, Offset(x, y))
+                }
             }
             drawRect(Brush.horizontalGradient(listOf(Color(0xD51D1727), Color.Transparent), endX = w*.7f))
         }
@@ -73,7 +75,7 @@ import androidx.compose.ui.unit.dp
             Text("Motion cues",
                 color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
-            Text("${options.pairs} pairs · ${options.strength.title}",
+            Text("${options.groups} groups · ${options.strength.title}",
                 color = Color(0xFFFFDEB9), style = MaterialTheme.typography.bodyMedium)
         }
     }

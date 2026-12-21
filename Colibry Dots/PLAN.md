@@ -1,14 +1,15 @@
 # Colibry Dots — product and engineering plan
 
-**Status:** passenger beta `0.2.0+2`, registered as app 23, `com.colibry.dots`.
+**Status:** passenger beta `0.3.0+3`, registered as app 23, `com.colibry.dots`.
 Kotlin and Jetpack Compose, Android 12+ (min SDK 31, target SDK 36).
 Android 12–17 is the verification range. Physical-device safety and comfort
 testing and distribution policy review remain release gates.
 
 ### Verification scope
 
-Version 0.2.0 adds untimed manual rides and curved turn cues. Its Android build
-and device tests remain unverified. The earlier results below apply to **0.1.0+1**.
+Version 0.3.0 adds live, straight motion across the display with staggered
+groups. Its Android build and device tests remain unverified. The earlier
+results below apply to **0.1.0+1**.
 
 - Seven JVM tests replay synthetic motion and check the four display rotations,
   quiet drift, grip changes, invalid readings, irregular sampling, settling,
@@ -28,14 +29,14 @@ and device tests remain unverified. The earlier results below apply to **0.1.0+1
 ## 1. Purpose and limits
 
 Help a **passenger** who feels uncomfortable reading a phone in a moving car.
-Small dots along the screen edges provide a peripheral cue to acceleration,
-braking and turns. The idea is to reduce the mismatch between a stationary
+Small groups of dots cross the display in the direction the phone moves.
+The idea is to reduce the mismatch between a stationary
 screen and motion the passenger feels. Effectiveness will vary; this is a
 comfort aid with no guarantee of relief or medical benefit.
 
-The first release targets a passenger holding a phone roughly upright, facing
-the direction of travel. It must work offline over a browser, book or messages,
-leave central content readable and allow all normal taps, scrolling and typing.
+Use screen-relative directions in both portrait and landscape. Dots must work
+offline over a browser, book or messages, keep the dots sparse enough for
+reading and allow all normal taps, scrolling and typing.
 Use original Colibry artwork, motion and controls. No camera, road recognition,
 GPS, speedometer, driver detection, account, ads or cloud service.
 
@@ -50,19 +51,19 @@ operating a vehicle. No flashing, rapid oscillation or forced demo on launch.
    passenger warning, **Try preview** and **Start ride**. Show the real service
    state: Off, Starting, Calibrating, Active, Paused or Needs permission.
 2. **Preview:** render the same dot layer inside the app, with no permissions.
-   The passenger starts and stops an optional slow demonstration of braking,
-   turning and returning to rest. A separate live preview uses local sensors.
+   The passenger starts and stops an optional slow demonstration of left,
+   right, down and up motion. A separate live preview uses local sensors.
    Explain which mode is simulated. Offer **Gentler**, **Default** and
-   **Stronger** and let the user change the side margins before granting access.
+   **Stronger** and let the user choose five or six groups before granting access.
 3. **Start ride:** explain why the app needs “Display over other apps” and show
    what it can and cannot access. Open Android's per-app overlay settings,
    recheck the grant on return and handle denial without reopening Settings in
    a loop. On Android 13+, ask for notification access to make Stop available
    outside the app. For the initial release require an accessible ongoing
    notification to start an overlay; retain in-app preview if declined or blocked.
-4. **Calibration:** while safely seated, hold the phone in the intended reading
-   position for about two seconds. Show a still cue, then fade in only after
-   a valid orientation and quiet baseline. Offer **Recenter** for grip changes.
+4. **Startup:** begin sensing immediately. The first two valid samples establish
+   direction. Estimate bias only during quiet startup samples. Offer **Recenter**
+   to reset motion history if the cues drift.
 5. **During a ride:** the ongoing notification has Pause/Resume and Stop.
    Home has the same actions, Recenter and a live intensity
    control. Pausing hides the layer and stops sensor work. Resume recalibrates.
@@ -75,10 +76,10 @@ operating a vehicle. No flashing, rapid oscillation or forced demo on launch.
 
 ### Appearance and accessibility
 
-- Start with four pairs of circular dots on the left and right, diameter 6 dp,
-  at 16%, 38%, 62% and 84% of usable height. Keep the middle 75% of the screen
-  clear. Measure on narrow, wide, foldable and landscape screens.
-- Offer 3–6 pairs, 4–10 dp size, inward offset, opacity, light/dark and a
+- Start with six evenly spaced groups of four circular dots, diameter 6 dp.
+  Stagger adjacent groups vertically, including the last and first across a wrap.
+  Measure on narrow, wide, foldable and landscape screens.
+- Offer 5–6 groups, 3–6 dots per group, 4–10 dp size, edge fade, opacity, light/dark and a
   dual-contrast rim. Default to an unobtrusive two-tone dot that stays legible
   on both white and dark pages. Never sample pixels from other apps.
 - Respect safe insets, cutouts, rounded corners and gesture navigation. Avoid
@@ -87,7 +88,7 @@ operating a vehicle. No flashing, rapid oscillation or forced demo on launch.
 - Companion UI follows the suite theme; overlay color is independent. Large
   text, TalkBack names, high contrast, 48 dp controls and a static preview for
   reduced-motion users. Dots are decorative and never enter accessibility focus.
-- **Gentler** caps travel and response speed. Offer a fade-to-idle setting.
+- **Gentler** reduces flow speed. Offer a fade-to-idle setting.
   Manual sessions and pauses stay under passenger control without a time limit.
 
 ## 3. Motion pipeline
@@ -97,22 +98,18 @@ latency and comfort before freezing presets.
 
 | Stage | Initial design | Failure behavior |
 |---|---|---|
-| Acquire | Prefer `TYPE_LINEAR_ACCELERATION` with `TYPE_GRAVITY` and `TYPE_GAME_ROTATION_VECTOR` at 50 Hz. Use a dedicated `HandlerThread`, monotonic sensor timestamps and no batching for active cues. | Fall back to accelerometer minus estimated gravity for devices without fused data. If gravity or a usable accelerometer is absent, offer demo only. |
-| Establish axes | Remap for current display rotation. Project the phone's reading-right axis onto the horizontal plane, normalize it, and derive the perpendicular forward axis using gravity and the calibrated screen normal. Record a neutral reading pose. | If flat, near singular, moving rapidly or unstable, fade to rest and ask to recenter. No compass or location required. |
-| Filter | Subtract measured stationary bias, discard non-finite/out-of-order samples, clip spikes, filter with a time-dependent low-pass around 2 Hz, then apply a soft dead zone near 0.10 m/s². | Reject isolated potholes, shakes and large angular-velocity bursts. Suppress cues during rapid grip changes and reset after a sample gap over 250 ms. |
-| Map | Curve the paths toward lateral acceleration. A left turn bends the upper dots left; lower dots move less. Braking moves both paths toward the top in the calibrated pose. Test both signs in controlled trials. | Do not infer motion from absolute tilt alone. Do not integrate acceleration into velocity or distance. At a constant speed on a straight road the dots settle. |
-| Bound | Soft saturation with `tanh(a / 1.5)` and preset gains. At default strength use a quadratic bend from 1 dp at the bottom to 13 dp at the top and up to 16 dp vertically. Clamp every dot to its permitted edge band. | No wrapping across the display, sudden jumps or chasing individual vibrations. |
-| Animate | Smooth toward the target with critically damped motion, using frame time and a capped delta. Aim for 100–180 ms response and a gradual return to neutral. | If data becomes unreliable, ease to neutral, then fade out. Resume only after the pose stabilizes. |
+| Acquire | Prefer `TYPE_LINEAR_ACCELERATION` at 50 Hz on a dedicated `HandlerThread` without batching. Use the optional game rotation vector to detect rapid rotations. | Fall back to accelerometer minus measured or estimated gravity. Offer the demo if neither source works. |
+| Establish axes | Map the phone's X/Y axes to the current display rotation and invert vertical coordinates for Canvas. Ignore screen-normal motion. | Reset on rotation and sensor gaps over 250 ms. |
+| Filter | Estimate bias during the first eight quiet samples. Apply a three-sample median, spike bounds, a 0.10 m/s² dead zone and cross-axis noise suppression. | Reject non-finite, stale and out-of-order samples. Suppress sharp rotations and shocks. |
+| Map | Use a bounded short-term acceleration impulse per axis. The opposing acceleration as a hand slows can cancel the starting impulse. Decay the estimate quickly when the sensor goes quiet. | This estimates motion direction. Absolute speed and distance are unavailable. |
+| Animate | Translate every group by the same fraction of the display using elapsed frame time and preset gain. Wrap on both axes with a short fade at each edge. | Clamp long frame intervals. Stop in place at rest, optionally fading after 2.4 seconds. |
 
-Use the rotation vector to compensate for small changes in phone orientation
-and to detect deliberate phone motion. A phone in someone's hand cannot
-fully separate vehicle motion from hand motion. Avoid claiming true vehicle
-axes when the passenger turns sideways. Reset on a portrait/landscape change;
-do not rotate old acceleration samples into the new view. Avoid continuous
-baseline adaptation during prolonged turns, which would cancel the useful cue.
+Phone sensors cannot fully separate vehicle motion from hand motion. Verify
+the four directions with a real phone held flat, upright and tilted. Test
+direction changes, sustained acceleration, stops and low-amplitude vibrations.
 
 Implement a pure `MotionEstimator` accepting timestamped samples and display
-rotation, returning normalized displacement, confidence and calibration state.
+rotation, returning normalized flow rates and sensor readiness.
 Keep Android sensor acquisition, smoothing and drawing separate. Use the same
 estimator for live preview, the overlay and offline trace replay.
 
@@ -176,10 +173,10 @@ consent, bounded local retention and explicit deletion. Never log page content.
 
 | Verification | Acceptance target |
 |---|---|
-| Motion unit tests | Rest, constant velocity, braking, acceleration, paired turns, bias drift, noisy roads, rotations, phone shakes, missing sensors and reversed timestamps. Finite, bounded output; correct sign in all supported rotations. |
+| Motion unit tests | Rest, opposing impulses, sustained movement, drift, rotations, shocks, missing sensors and reversed timestamps. Check straight travel, staggered neighbors and wrap order on both axes. |
 | Interaction | Test taps under dots, scrolling, typing, system back gestures and split screen on API 31, 33, 34, 35, 36 and 37. Zero intercepted touches in supported apps. Test protected surfaces and denied/revoked access. |
 | Lifecycle | Repeat start/pause/stop 100 times. Verify no leaked sensor callbacks, windows or duplicate notifications. Lock, rotate, kill the process, remove the task, revoke access and block the channel. Verify manual sessions survive long pauses. |
-| Performance | Target 30 fps while moving, 60 fps only if justified; no frame requests at rest. Measure sensor-to-pixel response and missed frames with Perfetto. Compare 60 minutes of reading with/without cues at fixed brightness; target under 3 additional battery percentage points per hour and no sustained thermal increase. |
+| Performance | Target 60 fps while moving, around 30 fps with battery saver and no continuous redraw at rest. Measure sensor-to-pixel response and missed frames with Perfetto. Compare 60 minutes of reading with/without cues at fixed brightness; target under 3 additional battery percentage points per hour and no sustained thermal increase. |
 | Hardware | Include Pixel, Xiaomi 15 Ultra/HyperOS, Samsung and a mid-range phone. Test both hand orientations, 60/120 Hz, very bright and dark pages, navigation modes, battery saver and OEM background restrictions. |
 | Comfort | First use stationary simulations. Then conduct optional short, supervised passenger-only sessions comparing no cues, Gentle and Default on matched routes. Record voluntary comfort ratings, readability and stop reasons. End immediately on discomfort. Do not infer medical efficacy from a small trial. |
 

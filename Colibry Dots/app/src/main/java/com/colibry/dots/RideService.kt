@@ -240,7 +240,7 @@ class RideService : Service(), DisplayManager.DisplayListener {
         val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), flags)
         return NotificationCompat.Builder(this, CHANNEL)
             .setContentTitle("Dots · ${phase.title}")
-            .setContentText(if (phase == Phase.CALIBRATING) "Hold your phone steady and upright" else "Passenger motion cues")
+            .setContentText(if (phase == Phase.CALIBRATING) "Waiting for motion sensors" else "Passenger motion cues")
             .setSmallIcon(R.drawable.ic_dots).setOngoing(true).setOnlyAlertOnce(true).setSilent(true)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility(NotificationCompat.VISIBILITY_SECRET)

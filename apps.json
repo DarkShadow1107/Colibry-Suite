@@ -184,7 +184,7 @@
       "Name": "Dots",
       "Type": "native",
       "Package": "com.colibry.dots",
-      "Description": "Curved motion cues for passengers on Android 12 or later. Start and stop rides manually, with no time limit. Works offline."
+      "Description": "Staggered groups of dots follow phone motion across the screen in real time. Offline, untimed rides for passengers on Android 12 or later."
     },
     {
       "Num": 24,

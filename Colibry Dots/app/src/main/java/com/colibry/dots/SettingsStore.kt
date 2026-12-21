@@ -22,9 +22,10 @@ internal enum class Palette(val title: String) {
 internal data class Options(
     val strength: Strength = Strength.DEFAULT,
     val tone: Tone = Tone.DUAL,
-    val pairs: Int = 4,
+    val groups: Int = 6,
+    val dots: Int = 4,
     val size: Int = 6,
-    val margin: Int = 18,
+    val edgeFade: Int = 18,
     val opacity: Int = 90,
     val fade: Boolean = true,
     val diagnostics: Boolean = false,
@@ -39,8 +40,11 @@ private object OptionsSerializer : Serializer<Options> {
         Options(
             Strength.entries.find { it.name == json.optString("strength") } ?: Strength.DEFAULT,
             Tone.entries.find { it.name == json.optString("tone") } ?: Tone.DUAL,
-            json.optInt("pairs", 4).coerceIn(3, 6), json.optInt("size", 6).coerceIn(4, 10),
-            json.optInt("margin", 18).coerceIn(8, 40), json.optInt("opacity", 90).coerceIn(20, 100),
+            json.optInt("groups", 6).coerceIn(5, 6),
+            json.optInt("dots", json.optInt("pairs", 4)).coerceIn(3, 6),
+            json.optInt("size", 6).coerceIn(4, 10),
+            json.optInt("edgeFade", json.optInt("margin", 18)).coerceIn(8, 40),
+            json.optInt("opacity", 90).coerceIn(20, 100),
             json.optBoolean("fade", true), json.optBoolean("diagnostics"), json.optBoolean("asked"),
             Palette.entries.find { it.name == json.optString("palette") } ?: Palette.SYSTEM
         )
@@ -50,7 +54,7 @@ private object OptionsSerializer : Serializer<Options> {
 
     override suspend fun writeTo(t: Options, output: OutputStream) {
         output.write(JSONObject().put("strength", t.strength.name).put("tone", t.tone.name)
-            .put("pairs", t.pairs).put("size", t.size).put("margin", t.margin)
+            .put("groups", t.groups).put("dots", t.dots).put("size", t.size).put("edgeFade", t.edgeFade)
             .put("opacity", t.opacity).put("fade", t.fade)
             .put("diagnostics", t.diagnostics).put("asked", t.asked)
             .put("palette", t.palette.name).toString().toByteArray())
