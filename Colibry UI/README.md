@@ -1,4 +1,4 @@
-# Colibry UI · 0.1.0+1
+# Colibry UI · 0.2.0+2
 
 <img src="icon.png" alt="Colibry UI launcher icon" width="104">
 

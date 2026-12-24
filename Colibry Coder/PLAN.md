@@ -2,7 +2,7 @@
 
 <img src="icon.png" alt="Colibry Coder: code brackets around a Run button" width="112">
 
-**Status: 0.5.0+5.** The workspace supports pinned projects, selection shortcuts, searchable starters, file filtering and focus mode. Terminal, preview controls and SQLite results follow the editor palette. Web targets require Colibry Browser. See the [guide and compatibility table](README.md) for desktop fixture coverage and experimental tools. Android testing remains pending.
+**Status: 0.6.0+6.** The workspace supports pinned projects, selection shortcuts, searchable starters, file filtering and focus mode. Terminal, preview controls and SQLite results follow the editor palette. Web targets require Colibry Browser. See the [guide and compatibility table](README.md) for desktop fixture coverage and experimental tools. Android testing remains pending.
 
 Colibry Coder is an Android IDE for people who used Dcoder to write and run code on their phones. A student should be able to open a project on a train, fix a Python script, query a local database and test a web page in airplane mode. The same project should still work if a hosted service disappears.
 

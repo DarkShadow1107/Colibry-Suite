@@ -1,4 +1,4 @@
-# Colibry Coder · 0.5.0+5
+# Colibry Coder · 0.6.0+6
 
 <img src="icon.png" alt="Colibry Coder" width="92">
 

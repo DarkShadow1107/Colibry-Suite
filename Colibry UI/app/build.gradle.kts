@@ -20,8 +20,8 @@ android {
         applicationId = "com.colibry.ui"
         minSdk = 31
         targetSdk = 36
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 1
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.1.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 2
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.2.0"
     }
     buildFeatures { compose = true }
     sourceSets.getByName("main").assets.srcDir(rootProject.file("../packages/zenith_ui/assets/fonts"))

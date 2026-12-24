@@ -30,8 +30,8 @@ android {
         applicationId = "com.colibry.coder"
         minSdk = 31
         targetSdk = 36
-        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 5
-        versionName = providers.gradleProperty("colibryName").orNull ?: "0.5.0"
+        versionCode = providers.gradleProperty("colibryCode").orNull?.toInt() ?: 6
+        versionName = providers.gradleProperty("colibryName").orNull ?: "0.6.0"
     }
     sourceSets.getByName("main").assets.apply {
         srcDir(toolAssets)
