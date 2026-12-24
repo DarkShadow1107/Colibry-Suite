@@ -11,35 +11,47 @@
 </head>
 <body>
 <main id="home">
-  <header><span class="logo">&lt;▶&gt;</span><strong>Coder</strong><span class="grow"></span><button class="settings">Settings</button></header>
+  <header><span class="logo"><img src="logo.png" alt="" width="37" height="37"></span><strong>Coder</strong><span class="grow"></span><button class="settings ghost" data-icon="settings">Settings</button></header>
   <section class="intro">
-    <small>ON THIS DEVICE</small>
-    <h1>Projects</h1>
-    <div class="row"><button id="new" class="primary">＋ New project</button><button id="import">Import</button></div>
+    <div><small data-icon="device">ON THIS DEVICE</small><h1>Projects</h1></div>
+    <div class="row actions"><button id="new" class="primary" data-icon="plus">New project</button><button id="import" data-icon="import">Import</button></div>
   </section>
-  <section><input type="search" id="filter" placeholder="Find a project" aria-label="Find a project"><div id="projects"></div></section>
+  <section>
+    <div class="row" id="libraryTools">
+      <label class="searchBox grow" data-icon="search"><input type="search" id="filter" placeholder="Find a project" aria-label="Find a project"></label>
+      <select id="sort" aria-label="Sort projects"><option value="recent">Recent</option><option value="name">Name</option><option value="files">File count</option></select>
+    </div>
+    <div id="projects"></div>
+  </section>
 </main>
 <main id="work" hidden>
   <header>
-    <button id="homeButton" aria-label="Projects">‹</button><strong id="projectName"></strong>
-    <span class="grow"></span><button id="tools" aria-label="Project menu">•••</button>
-    <button id="run" class="primary">▶ Run</button>
+    <button id="homeButton" class="ghost square" data-icon="back" aria-label="Projects"></button>
+    <div class="grow"><strong id="projectName"></strong><span id="destination"></span></div>
+    <button id="focusMode" class="ghost square" data-icon="expand" aria-label="Focus mode" aria-pressed="false"></button>
+    <button id="tools" class="ghost square" data-icon="more" aria-label="Project menu"></button>
+    <button id="run" class="primary">Run</button>
   </header>
-  <div class="row target"><button id="filesButton">Files</button><select id="target" aria-label="Run target"></select><button id="input">Input</button></div>
+  <div class="row target"><button id="filesButton" class="ghost" data-icon="folder" aria-controls="files">Files</button><select id="target" aria-label="Run target"></select><button id="input" class="ghost">Input</button></div>
   <div id="deck">
-    <aside id="files"><div class="row"><strong class="grow">Explorer</strong><button id="add">＋ File</button></div><div id="tree"></div></aside>
+    <button id="scrim" aria-label="Close explorer" tabindex="-1"></button>
+    <aside id="files" aria-label="Explorer"><div class="row"><strong class="grow">Explorer</strong><button id="add" data-icon="plus">File</button></div>
+      <label class="searchBox" data-icon="search"><input type="search" id="fileFilter" placeholder="Filter files" aria-label="Filter files"></label>
+      <div id="tree"></div>
+    </aside>
     <div id="column">
       <nav id="tabs" aria-label="Open files"></nav>
       <div id="source"></div>
-      <footer><span id="position"></span><span id="saved" class="grow"></span><button id="search">Find</button><button id="fileMenu">File ⋮</button></footer>
+      <footer><button id="position" class="ghost" aria-label="Go to line"></button><span id="saved" class="grow"></span><button id="search" class="ghost" data-icon="search">Find</button><button id="fileMenu" class="ghost" data-icon="file">File</button></footer>
       <nav id="keys" aria-label="Editing shortcuts"></nav>
     </div>
   </div>
 </main>
-<dialog id="sheet"><div class="row"><h2 class="grow" id="title"></h2><button id="close" aria-label="Close">✕</button></div><div id="body"></div></dialog>
+<dialog id="sheet" aria-labelledby="title"><div class="row sheetHead"><h2 class="grow" id="title"></h2><button id="close" class="square" data-icon="close" aria-label="Close"></button></div><div id="body"></div></dialog>
 <div role="status" id="notice" hidden></div>
 <script src="/_tools/codemirror/lib/codemirror.js"></script>
 <script src="/_tools/codemirror/addon/mode/simple.js"></script>
 <script src="templates.js"></script>
+<script src="ui.js"></script>
 <script src="editor.js"></script>
 </body></html>

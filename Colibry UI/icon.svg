@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="name">
+  <title id="name">Colibry UI — folding aurora</title>
+  <defs>
+    <linearGradient id="sky" x2=".8" y2="1">
+      <stop stop-color="#343583"/><stop offset=".54" stop-color="#171943"/><stop offset="1" stop-color="#090e29"/>
+    </linearGradient>
+    <linearGradient id="wing" x2=".95" y2=".75">
+      <stop stop-color="#a1fff1"/><stop offset=".5" stop-color="#4dd5fb"/><stop offset="1" stop-color="#6863fb"/>
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="1" x2=".85" y2="0">
+      <stop stop-color="#6344ef"/><stop offset=".55" stop-color="#b887ff"/><stop offset="1" stop-color="#ffd4fc"/>
+    </linearGradient>
+    <linearGradient id="light" x2=".8" y2="1">
+      <stop stop-color="white"/><stop offset="1" stop-color="#9df5ff"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M512 16C110 16 16 110 16 512s94 496 496 496 496-94 496-496S914 16 512 16Z"/>
+  <g transform="translate(0 10)">
+    <path fill="url(#wing)" d="M212 295q0-67 67-67h38c126 0 224 98 224 224v122c-176 0-329-107-329-279Z"/>
+    <path fill="url(#fold)" d="M231 537c174 0 269 42 310 178v70H424c-115 0-193-90-193-203Z"/>
+    <rect x="588" y="228" width="193" height="193" rx="74" fill="url(#light)"/>
+    <path fill="url(#fold)" d="M781 468v103c0 122-92 214-214 214h-76V650c0-105 85-182 190-182Z"/>
+    <path fill="url(#light)" d="M491 650c0-105 85-182 190-182h100L491 758Z"/>
+  </g>
+</svg>

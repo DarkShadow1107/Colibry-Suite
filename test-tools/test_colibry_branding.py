@@ -62,7 +62,10 @@ class BrandingTest(unittest.TestCase):
                 self.assertEqual(label, expected)
                 for component in application:
                     if component.find(".//category[@{%s}name='android.intent.category.LAUNCHER']" % ANDROID[1:-1]) is not None:
-                        self.assertIn(component.get(ANDROID + 'label'), (None, expected, application.get(ANDROID + 'label')))
+                        allowed_labels = (None, expected, application.get(ANDROID + 'label'))
+                        if app['Name'] == 'UI' and component.get(ANDROID + 'name') == '.StudioActivity':
+                            allowed_labels += ('Personalize',)
+                        self.assertIn(component.get(ANDROID + 'label'), allowed_labels)
 
     def test_android_service_settings_point_to_current_source_packages(self):
         for folder, metadata in (

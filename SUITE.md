@@ -1,6 +1,6 @@
 # Colibry Suite
 
-A collection of 24 Android apps: 15 Flutter apps and nine native Android projects. [Colibry Center](Colibry%20Center/) is app 20, [Center WearOS](Colibry%20Center%20WearOS/) is app 21, [Agent](Colibry%20Agent/) is app 22, [Dots](Colibry%20Dots/) is app 23 and [Coder](Colibry%20Coder/) is app 24. Older phase notes below are historical.
+A collection of 25 Android apps: 15 Flutter apps and ten native Android projects. [Colibry Center](Colibry%20Center/) is app 20, [Center WearOS](Colibry%20Center%20WearOS/) is app 21, [Agent](Colibry%20Agent/) is app 22, [Dots](Colibry%20Dots/) is app 23, [Coder](Colibry%20Coder/) is app 24 and [UI](Colibry%20UI/) is app 25. Older phase notes below are historical.
 
 Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate_icons.ps1 -Check` for launcher-source checks. Build and collection tooling reads `apps.json`; Audio and Converter are deprecated. Preview the canonical icon family in `branding/index.html`.
 
@@ -10,8 +10,9 @@ Use `check_suite.ps1 -Analyze -Test` for no-app-build verification and `generate
 
 | App | Package | Status | Key Features |
 |-----|---------|--------|-------------|
-| **Center** | `colibry_center` | 0.98.0 | Signed catalog, downloads, installation, daily checks and self-update |
-| **Coder** | `com.colibry.coder` | 0.1.0 | Offline code editor, multi-file tasks, SQL, Python, interactive web preview and experimental browser compilers |
+| **Center** | `colibry_center` | 0.99.0 | Signed catalog, downloads, installation, daily checks and self-update; includes Colibry UI |
+| **Coder** | `com.colibry.coder` | 0.5.0 | Offline IDE, selection and clipboard controls, WASI project files, terminal, SQLite and Browser-only web previews |
+| **UI** | `com.colibry.ui` | 0.1.0 | Optional Android Home launcher, searchable and pinned apps, five themes, grid and icon controls, wallpaper selection and dimmed screensaver clock |
 | **Dots** | `com.colibry.dots` | 0.3.0 | Staggered groups follow phone motion across the screen, with untimed manual rides, live preview and Quick Settings |
 | **Center WearOS** | `com.colibry.center.wear` | New | Watch-only signed catalog, installation, daily checks and self-update |
 | **Agent** | `com.colibry.agent` | 0.73.0 | Local models, reviewed tools, CPU/Adreno comparison, Live, Browser-assisted reading and document editing |
@@ -117,7 +118,7 @@ Dark, glass, neon. Frosted glass surfaces with saturated accent colors and soft 
 ## Build System
 
 ### `build_all.ps1`
-Select one or more apps (1–24), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes a beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
+Select one or more apps (1–25), or all. The script reads individual release Markdown files, runs Flutter or native Gradle, verifies the APKs and publishes a beta with a signed catalog. Use `-LocalOnly` to skip publication or `-ValidateOnly` to preview. See [RELEASE.md](RELEASE.md).
 
 ### `collect_arm64.ps1`
 Post-build collector. Copies verified phone (`arm64-v8a`) and watch (`armeabi-v7a`) APKs from local `dist/` to root `dist/`. Missing or stale sources fail collection.

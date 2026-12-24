@@ -1,6 +1,6 @@
 # Colibry Suite
 
-**24 independently versioned apps for Android phones, tablets and Wear OS.** Install a single tool or put several together. [Colibry Center](#center) checks which releases fit your device, shows what changed and hands installation to Android.
+**25 independently versioned apps for Android phones, tablets and Wear OS.** Install a single tool or put several together. [Colibry Center](#center) checks which releases fit your device, shows what changed and hands installation to Android.
 
 [Explore the apps](#explore-the-apps) · [Install](#installation) · [GitHub Releases](https://github.com/DarkShadow1107/Colibry-Suite/releases) · [Coder](#coder) · [Archive](#archive) · [Development](#development)
 
@@ -14,7 +14,7 @@
 
 ## Explore the apps
 
-Select an icon or name for a feature guide, setup tips, source and release notes. The project numbers match the [build menu](apps.json). **22 phone and tablet entries** and **3 watch entries** represent 24 projects because Watch has a companion on both devices.
+Select an icon or name for a feature guide, setup tips, source and release notes. The project numbers match the [build menu](apps.json). **23 phone and tablet entries** and **3 watch entries** represent 25 projects because Watch has a companion on both devices.
 
 [Start here](#start-here) · [Daily routines](#daily-routines) · [Files and writing](#files-and-writing) · [Communication and entertainment](#communication-and-entertainment) · [On your wrist](#on-your-wrist)
 
@@ -28,9 +28,9 @@ Select an icon or name for a feature guide, setup tips, source and release notes
 | [<img src="branding/generated/Colibry%20Phone.png" width="76" alt="Phone">](#phone) | [<img src="branding/generated/Island.png" width="76" alt="Island">](#island) | [<img src="branding/generated/Colibry%20Gallery.png" width="76" alt="Gallery">](#gallery) | [<img src="branding/generated/Colibry%20Player.png" width="76" alt="Player">](#player) | [<img src="branding/generated/Colibry%20Game%20Center.png" width="76" alt="Game Center">](#game-center) |
 | [Phone](#phone) | [Island](#island) | [Gallery](#gallery) | [Player](#player) | [Game Center](#game-center) |
 
-| [<img src="branding/generated/Colibry%20Coder.png" width="76" alt="Coder">](#coder) | [<img src="branding/generated/Colibry%20Watch.png" width="76" alt="Watch">](#watch) | [<img src="branding/generated/Colibry%20Center%20WearOS.png" width="76" alt="Center Wear OS">](#center-wear-os) | [<img src="branding/generated/Colibry%20Files%20WearOS.png" width="76" alt="Files Wear OS">](#files-wear-os) |
-|:---:|:---:|:---:|:---:|
-| [Coder](#coder) | [Watch](#watch) | [Center Wear OS](#center-wear-os) | [Files Wear OS](#files-wear-os) |
+| [<img src="branding/generated/Colibry%20Coder.png" width="76" alt="Coder">](#coder) | [<img src="branding/generated/Colibry%20Watch.png" width="76" alt="Watch">](#watch) | [<img src="branding/generated/Colibry%20Center%20WearOS.png" width="76" alt="Center Wear OS">](#center-wear-os) | [<img src="branding/generated/Colibry%20Files%20WearOS.png" width="76" alt="Files Wear OS">](#files-wear-os) | [<img src="branding/generated/Colibry%20UI.png" width="76" alt="Colibry UI">](#ui) |
+|:---:|:---:|:---:|:---:|:---:|
+| [Coder](#coder) | [Watch](#watch) | [Center Wear OS](#center-wear-os) | [Files Wear OS](#files-wear-os) | [UI](#ui) |
 
 ## Installation
 
@@ -425,14 +425,17 @@ Browse watch storage, connect to another device or let a phone transfer files to
 
 **24 · Android 12+ · ARM64 · `com.colibry.coder`**
 
-Coder is an offline IDE for small projects. Try **Field guide** to run SQL, process the results with Python and display them on an interactive website. This first version needs a recent Android System WebView. Android runtime compatibility is pending device testing.
+Coder is an offline IDE for small projects. Select **Run** for a program or **Preview** for a web target. Try **Field guide** to run SQL, process the results with Python and display them on an interactive website. The editor and local tools require a recent Android System WebView. Android runtime compatibility is pending device testing.
 
 | Area | Features and limits |
 |---|---|
-| Workspace | Create projects from starters or import a folder or ZIP. Edit nested files in tabs, search across files, choose an entry point and review generated files before saving them. |
-| Web | Open sites and components in [Colibry Browser](#browser) 0.98.0+105 or newer, with System WebView as a fallback. Run JS modules, check TypeScript and render React. Next.js pages and NestJS GET controllers have limited client previews without a Node server. |
+| Workspace | Pin and sort projects, search starters or import a folder or ZIP. Filter nested files, edit in focus mode, search across files and review generated files before saving them. |
+| Programs | Terminal shows progress, compiler timings, linked diagnostics and copyable results. Adjust text size, pause scrolling or rerun the snapshot with new input on supported runtimes. |
+| Web | HTML, CSS, JavaScript, TypeScript and React require [Colibry Browser](#browser) 0.98.0+105 or newer with a matching signature. Next.js pages and NestJS GET controllers have limited client previews without a Node server. |
+| Replace a file | Tap **Select all → Paste**, or **Delete** to clear the selection. Undo restores the previous text. Binary files are read-only. |
+| C++ input | Add `data/input.txt` at the project root and open `std::ifstream input("data/input.txt");` with `<fstream>`. Each run starts from a fresh snapshot. Terminal input is separate from project files. |
 | Data | Run Python with sibling imports or inspect SQLite results in a grid. Chain targets in `.colibry/project.json`. |
-| Experimental tools | Browser-based runners for C, C++, Java, Kotlin, C#/.NET, Go, Rust, Elixir, Dart and Flutter web depend on WebView features and available memory. See the compatibility notes for each runner. |
+| Experimental tools | Coder's local tools for C, C++, Java, Kotlin, C#/.NET, Go, Rust, Elixir, Dart and Flutter depend on WebView features and available memory. See the compatibility notes for each runner. |
 
 [Coder guide and source](Colibry%20Coder/) · [Release notes](Colibry%20Coder/releases/) · [Roadmap](Colibry%20Coder/PLAN.md) · [All apps ↑](#explore-the-apps)
 
@@ -464,7 +467,7 @@ These two earlier projects remain available for reference. They are excluded fro
 
 ## Development
 
-The [suite overview](SUITE.md) covers 15 Flutter projects and nine native Android projects. Several Flutter apps also use Kotlin for platform features, including Browser's GeckoView integration and Keyboard's input method.
+The [suite overview](SUITE.md) covers 15 Flutter projects and ten native Android projects. Several Flutter apps also use Kotlin for platform features, including Browser's GeckoView integration and Keyboard's input method.
 
 | Repository area | Purpose |
 |---|---|
@@ -490,6 +493,16 @@ Use PowerShell 7.2+, JDK 17+, Android SDK 36 and the [pinned Flutter SDK](.fvmrc
 ### Design and credits
 
 The [design guide](DESIGN_LANGUAGE.md) covers Midnight Aurora, Emerald Abyss, Solar Flare, Cyberpunk Neon and Nothing Phone. Shared Flutter components live in [`packages/zenith_ui`](packages/zenith_ui/). The [branding guide](branding/README.md) explains how to regenerate the launcher artwork and offline HTML gallery.
+
+### UI
+
+<img src="Colibry%20UI/icon.png" width="72" alt="Colibry UI">
+
+**25 · Android 12+ · `com.colibry.ui`**
+
+Colibry UI is an optional home launcher with a separate **Personalize** app-drawer entry. Search and pin installed apps, choose a three-to-six-column grid, select one of five Colibry themes, change icon masks and apply a photo to Home or the lock wallpaper through Android. Its settings include lock-screen and Quick Settings previews plus supported Android controls; the previews do not replace system surfaces or toggle device settings. Its optional dimmed clock is a screensaver, not a manufacturer always-on display. Android keeps control of the secure lock screen, system Settings and other protected surfaces.
+
+[Launcher guide and source](Colibry%20UI/) · [Release notes](Colibry%20UI/releases/) · [Design plan](Colibry%20UI/PLAN.md) · [All apps ↑](#explore-the-apps)
 
 Thanks to the Flutter and Android communities, Lucide for icons and the designers of [Outfit](packages/zenith_ui/assets/fonts/OFL.txt).
 

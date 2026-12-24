@@ -40,6 +40,7 @@ function sheet(title, ...children) {
   $('body').replaceChildren(...children);
   if (!$('sheet').open) $('sheet').showModal();
   $('sheet').scrollTop = 0;
+  $('body').scrollTop = 0;
 }
 function field(value, label) {
   const input = element('input');
@@ -60,19 +61,50 @@ function ask(title, initial, fn, help = '') {
   input.select();
 }
 function confirmAction(title, detail, label, fn) {
-  sheet(title, element('p', detail), button(label, () => { closeSheet(); fn(); }, 'primary'), button('Cancel', closeSheet));
+  const description = element(label==='Run tasks locally'?'pre':'p',detail);
+  sheet(title,description,button(label, () => { closeSheet(); fn(); },
+    label.startsWith('Delete')?'primary destructive':'primary'),button('Cancel',closeSheet,'ghost'));
 }
 
-const settings = {theme:'Midnight', size:15, wrap:false, browser:true, ...JSON.parse(localStorage.settings || '{}')};
+const settings = {theme:'Midnight', size:15, wrap:false, ...JSON.parse(localStorage.settings || '{}')};
+delete settings.browser;
 const modes = {
   html:'htmlmixed',htm:'htmlmixed',svg:'xml',css:'css',js:'javascript',mjs:'javascript',jsx:'jsx',
   ts:'text/typescript',tsx:'text/typescript-jsx',json:'application/json',py:'python',sql:'text/x-sql',
-  cpp:'text/x-c++src',cc:'text/x-c++src',hpp:'text/x-c++src',c:'text/x-csrc',h:'text/x-csrc',
+  cpp:'text/x-c++src',cc:'text/x-c++src',cxx:'text/x-c++src',hpp:'text/x-c++src',c:'text/x-csrc',h:'text/x-csrc',
   kt:'text/x-kotlin',java:'text/x-java',cs:'text/x-csharp',go:'go',rs:'rust',dart:'dart',md:'markdown',
   ex:'erlang',exs:'erlang'
 };
 const ext = name => name.split('.').pop().toLowerCase();
-const runnable = path => /^(html?|m?js|[jt]sx|ts|py|sql|cpp|cc|c|kt|java|cs|go|rs|dart|exs?)$/.test(ext(path));
+const webEntry = path => /^(html?|css|m?js|[jt]sx|ts)$/.test(ext(path));
+const runnable = path => webEntry(path) || /^(py|sql|cpp|cxx|cc|c|kt|java|cs|go|rs|dart|exs?)$/.test(ext(path));
+function selectedTask() {
+  if (!project.target) return project;
+  try { return JSON.parse(project.files[configPath]).targets[project.target] || {}; }
+  catch { return {}; }
+}
+function selectedEntry() {
+  const path = selectedTask().entry;
+  return typeof path === 'string' ? path : '';
+}
+const terminalTools = {c:'Clang',cpp:'Clang',cc:'Clang',cxx:'Clang',java:'Java',kt:'Kotlin',
+  cs:'C#',go:'Go',rs:'Rust',dart:'Dart',ex:'Elixir',exs:'Elixir',py:'Python'};
+function updateRunButton() {
+  const path = selectedEntry();
+  const preview = webEntry(path);
+  const type = ext(path);
+  const destination = preview ? 'Colibry Browser'
+    : type === 'sql' ? 'SQLite results' : type === 'dart' && (selectedTask().engine === 'flutter' ||
+      project.files[path]?.includes?.('package:flutter/')) ? 'Flutter preview'
+    : `Terminal · ${terminalTools[type] || 'Local'}`;
+  $('destination').textContent = path ? destination : 'Select a target';
+  $('destination').title = destination;
+  $('input').replaceChildren(icon('settings'), /^(c|cpp|cc|cxx)$/.test(type) ? 'Run options' : 'Input');
+  $('input').hidden = !project.target && /^(html?|css|sql|go|dart|exs?)$/.test(type);
+  $('run').replaceChildren(icon(preview?'preview':'run'), preview?'Preview':'Run');
+  $('run').title = `${preview ? 'Preview' : 'Run'} · ${destination}`;
+  $('run').disabled = !path;
+}
 const configPath = '.colibry/project.json';
 let project, cm, docs = new Map(), dirty = false, timer, changing = false;
 const binary = path => typeof project.files[path] !== 'string';
@@ -85,25 +117,39 @@ function applySettings() {
 }
 applySettings();
 function preferences() {
-  const theme = element('select');
-  theme.setAttribute('aria-label', 'Theme');
-  ['Midnight Aurora','Emerald Abyss','Solar Flare','Neon · Cyberpunk','Nothing Phone'].forEach(name => theme.add(new Option(name,name.split(' ')[0])));
-  theme.value = settings.theme;
-  theme.onchange = () => { settings.theme = theme.value; applySettings(); };
+  const palette = element('div',null,'palette');
+  for (const name of ['Midnight','Emerald','Solar','Neon','Nothing']) {
+    const swatch = button(name,()=>{
+      settings.theme = name;
+      applySettings();
+      for (const item of palette.children) item.setAttribute('aria-pressed',String(item===swatch));
+    });
+    swatch.dataset.theme = name;
+    swatch.setAttribute('aria-pressed',String(settings.theme===name));
+    palette.append(swatch);
+  }
   const size = field(settings.size, 'Font size');
   size.type = 'range'; size.min = 12; size.max = 26;
-  const label = element('p', `Editor size · ${settings.size}px`);
+  const label = sectionHeading(`Editor size · ${settings.size}px`);
+  const sample = element('div',null,'sample');
+  sample.append(element('span','const ','cm-keyword'),element('span','message','cm-def'),' = ',element('span','"Hello!"','cm-string'));
   size.oninput = () => { settings.size = Number(size.value); label.textContent = `Editor size · ${size.value}px`; applySettings(); };
-  sheet('Settings', theme, label, size, button(`Wrap lines · ${settings.wrap ? 'On' : 'Off'}`, () => {
-    settings.wrap = !settings.wrap; applySettings(); preferences();
-  }), button(`Preview · ${settings.browser ? 'Prefer Colibry Browser' : 'System WebView'}`, () => {
-    settings.browser = !settings.browser; applySettings(); preferences();
-  }), element('p','Browser opens a private copy of the site or component sources. Use System WebView for untrusted projects.'),
-  button('Offline toolchains', async () => {
+  const shortcuts = element('details',null,'guide');
+  shortcuts.append(element('summary','Keyboard shortcuts'));
+  for (const [key,label] of [['S','Save'],['Enter','Run'],['F','Find'],['Space','Complete'],['G','Go to line']]) {
+    const row = element('div',null,'row');
+    row.append(element('span',label,'grow'),element('kbd','Ctrl + '+key));
+    shortcuts.append(row);
+  }
+  sheet('Settings',sectionHeading('Theme'),palette,label,sample,size,
+  toggleRow('Wrap long lines',settings.wrap,value=>{settings.wrap=value;applySettings();}),
+  sectionHeading('Web previews'),element('p','Web projects open in Colibry Browser. Programs and type checks stay in Coder.'),
+  sectionHeading('Tools & help'),shortcuts,actionRow('Offline toolchains','terminal', async () => {
     const lock = await (await fetch('/_tools/packs.lock')).text();
     sheet('Bundled tools', element('p','Compilers run locally. Use an up-to-date System WebView. Larger Wasm tools need substantial RAM. Next.js and NestJS have limited previews; no Node or package registry.'),
-      element('pre',lock.trim().split('\n').slice(1).map(l => l.split(' ').slice(0,2).join(' ')).join('\n')));
-  }), element('p','Ctrl+S save · Ctrl+Enter run · Ctrl+F find · Ctrl+Space complete · Ctrl+G go to line'));
+      element('pre',lock.trim().split('\n').slice(1).map(l => l.split(' ').slice(0,2).join(' ')).join('\n')),
+      button('Back to settings',preferences));
+  }));
 }
 document.querySelector('.settings').onclick = preferences;
 
@@ -114,39 +160,13 @@ function home() {
   docs.clear();
   $('work').hidden = true;
   $('home').hidden = false;
-  const items = host('list');
-  function filter() {
-    const found = items.filter(p => p.name.toLowerCase().includes($('filter').value.toLowerCase()));
-    $('projects').replaceChildren(...found.map(p => card(p.name,
-      `${p.count} files · ${new Date(p.modified).toLocaleDateString()}`, () => load(p.id), p.entry || 'Project')));
-    if (!found.length) $('projects').append(element('p', items.length ? 'No matching projects.' : 'Create a project from a starter or import an existing ZIP. Everything stays on this device.'));
-  }
-  $('filter').value = '';
-  $('filter').oninput = filter;
-  filter();
+  library(host('list'));
 }
-$('new').onclick = () => {
-  const grid = element('div', null, 'grid');
-  templates.forEach(([name, description, files, target]) => grid.append(card(name, description, () => {
-    const input = field(name, 'Project name');
-    input.maxLength = 64;
-    const path = field('main.txt', 'Filename');
-    const blank = name === 'Blank file';
-    const create = () => {
-      const source = blank ? {[path.value.trim()]:''} : files;
-      const entry = Object.keys(source)[0];
-      load(host('save', {name:input.value.trim(), files:source, entry, active:entry, target}));
-      closeSheet();
-    };
-    sheet('New project', input, ...(blank ? [path] : []), element('p', description), button('Create', create, 'primary'));
-    input.select();
-  })));
-  sheet('Choose a starter', grid);
-};
+$('new').onclick = starters;
 $('import').onclick = () => sheet('Import a copy',
   element('p','Choose a folder or ZIP with up to 400 files and 8 MiB of data. Edits stay in Coder. Export a ZIP to take your changes elsewhere.'),
-  button('Choose folder',()=>{closeSheet();host('folder');}),
-  button('Choose ZIP',()=>{closeSheet();host('import');}));
+  actionRow('Choose folder','folder',()=>{closeSheet();host('folder');}),
+  actionRow('Choose ZIP','zip',()=>{closeSheet();host('import');}));
 $('homeButton').onclick = home;
 
 function load(id) {
@@ -156,8 +176,12 @@ function load(id) {
   localStorage.current = id;
   $('home').hidden = true;
   $('work').hidden = false;
+  $('fileFilter').value = '';
+  $('files').classList.remove('visible');
+  collapsed.clear();
+  focusMode(false);
   $('projectName').textContent = p.name;
-  $('saved').textContent = 'Saved';
+  saveState('Saved');
   project.tabs = (p.tabs || []).filter(path => Object.hasOwn(p.files,path));
   project.positions = Object.assign(Object.create(null), p.positions);
   project.files = Object.assign(Object.create(null), p.files);
@@ -173,23 +197,30 @@ function updateTargets() {
   targets.forEach(name => picker.add(new Option('Task · ' + name, ':' + name)));
   const choices = fileNames().filter(p => !binary(p) && runnable(p) && !p.endsWith('.d.ts'));
   choices.forEach(path => {
-    const experimental = /^(cpp|cc|c|kt|java|cs|go|rs|dart|exs?)$/.test(ext(path));
+    const experimental = /^(cpp|cxx|cc|c|kt|java|cs|go|rs|dart|exs?)$/.test(ext(path));
     picker.add(new Option(path + (experimental ? ' · Experimental' : ''), path));
   });
   if (!choices.length) picker.add(new Option('Choose a source file',''));
-  if (!choices.includes(project.entry)) project.entry = choices.find(p => /(^|\/)index\.html$/.test(p)) || choices[0] || '';
+  if (!choices.includes(project.entry)) project.entry = choices.find(p => /(^|\/)index\.html?$/i.test(p)) ||
+    choices.find(p => /(^|\/)main\./i.test(p)) || choices.find(p => ext(p) !== 'css') || choices[0] || '';
   if (!targets.includes(project.target)) project.target = '';
   picker.value = project.target ? ':' + project.target : project.entry;
+  updateRunButton();
 }
 $('target').onchange = e => {
   const value = e.target.value;
   project.target = value.startsWith(':') ? value.slice(1) : '';
   if (!project.target) project.entry = value;
+  updateRunButton();
   mark();
 };
+function saveState(state) {
+  $('saved').textContent = state;
+  $('saved').dataset.state = state;
+}
 function mark() {
   dirty = true;
-  $('saved').textContent = 'Editing';
+  saveState('Editing');
   clearTimeout(timer);
   timer = setTimeout(save, 480);
 }
@@ -200,22 +231,58 @@ function save() {
     if (cm) project.positions[project.active] = cm.getCursor();
     if (project.active === configPath) updateTargets();
     host('save', project);
-    $('saved').textContent = 'Saved';
+    saveState('Saved');
     dirty = false;
     return true;
   } catch (e) {
-    $('saved').textContent = 'Unsaved';
+    saveState('Unsaved');
     notice(e.message);
     return false;
   }
 }
+const collapsed = new Set();
+function closeTab(path) {
+  if (project.tabs.length===1 && fileNames().length===1) return;
+  const index = project.tabs.indexOf(path);
+  project.tabs = project.tabs.filter(t=>t!==path);
+  if (path===project.active) activate(project.tabs[index] || project.tabs.at(-1) || fileNames().find(p=>p!==path));
+  else { refreshFiles();mark(); }
+}
 function refreshFiles() {
-  const tab = path => button(path, () => activate(path), path === project.active ? 'selected' : '');
-  $('tabs').replaceChildren(...project.tabs.map(tab));
+  const canClose = fileNames().length>1;
+  const tabs = project.tabs.map(path=>{
+    const item = element('div',null,'tab'+(path===project.active?' selected':''));
+    const tab = button('',()=>activate(path));
+    tab.append(badge(path),element('span',path,'tabName'));
+    tab.title = path;
+    if (path===project.active) tab.setAttribute('aria-current','page');
+    item.append(tab);
+    if (canClose && path===project.active) {
+      const close = button('',()=>closeTab(path),'tabClose');
+      close.setAttribute('aria-label','Close '+path);
+      close.append(icon('close'));
+      item.append(close);
+    }
+    return item;
+  });
+  $('tabs').replaceChildren(...tabs);
+  revealTab();
+  refreshTree();
+}
+function revealTab() {
+  const strip = $('tabs'), active = strip.querySelector('.selected');
+  if (!active || !strip.clientWidth) return;
+  const bounds = strip.getBoundingClientRect(), tab = active.getBoundingClientRect();
+  if (tab.right > bounds.right) strip.scrollLeft += tab.right - bounds.right;
+  else if (tab.left < bounds.left) strip.scrollLeft -= bounds.left - tab.left;
+}
+function refreshTree() {
   const tree = $('tree');
+  const term = $('fileFilter').value.trim().toLowerCase();
   tree.replaceChildren();
   const folders = new Map([['',tree]]);
   fileNames().sort().forEach(path => {
+    if (!path.toLowerCase().includes(term)) return;
     const parts = path.split('/');
     const leaf = parts.pop();
     let parent = '';
@@ -223,18 +290,43 @@ function refreshFiles() {
       const key = parent + dir + '/';
       if (!folders.has(key)) {
         const folder = element('details');
-        folder.open = true;
-        folder.append(element('summary',dir));
+        folder.open = !!term || !collapsed.has(key);
+        const summary = element('summary',dir);
+        summary.prepend(icon('folder'));
+        folder.append(summary);
+        folder.ontoggle = ()=>{
+          if (!folder.isConnected || term) return;
+          if (folder.open) collapsed.delete(key); else collapsed.add(key);
+        };
         folders.get(parent).append(folder);
         folders.set(key,folder);
       }
       parent = key;
     }
-    const b = tab(path); b.textContent = leaf;
+    const b = button('',()=>activate(path),path===project.active?'selected':'');
+    b.append(badge(path),element('span',leaf));
+    b.title = path;
     folders.get(parent).append(b);
   });
-  $('tabs').querySelector('.selected')?.scrollIntoView({block:'nearest',inline:'nearest'});
+  if (!tree.childElementCount) tree.append(element('p','No matching files.'));
 }
+$('fileFilter').oninput = refreshTree;
+function syncExplorer() {
+  const visible = getComputedStyle($('files')).display!=='none';
+  $('filesButton').setAttribute('aria-expanded',String(visible));
+  revealTab();
+  if (cm) cm.refresh();
+}
+function focusMode(value) {
+  $('work').classList.toggle('focused',value);
+  $('focusMode').replaceChildren(icon(value?'shrink':'expand'));
+  $('focusMode').setAttribute('aria-pressed',String(value));
+  $('focusMode').title = value?'Exit focus mode':'Focus mode';
+  syncExplorer();
+}
+$('focusMode').onclick = ()=>focusMode(!$('work').classList.contains('focused'));
+$('scrim').onclick = ()=>{ $('files').classList.remove('visible');syncExplorer(); };
+window.addEventListener('resize',()=>{ if (project) syncExplorer(); });
 function activate(path, line) {
   if (!Object.hasOwn(project.files,path)) return;
   if (docs.has(project.active) && cm.getDoc() === docs.get(project.active)) project.positions[project.active] = cm.getCursor();
@@ -248,8 +340,9 @@ function activate(path, line) {
   cm.swapDoc(docs.get(path));
   cm.setOption('readOnly',binary(path));
   cm.setCursor(line ? {line:line-1,ch:0} : project.positions[path] || {line:0,ch:0});
+  updatePosition();
   changing = false;
-  if (innerWidth <= 740) $('files').classList.remove('visible');
+  if (innerWidth <= 740 && $('files').classList.contains('visible')) $('scrim').click();
   refreshFiles();
   cm.refresh();
   cm.scrollIntoView(cm.getCursor(),40);
@@ -268,7 +361,7 @@ function addFile() {
   }, 'Use / for folders, for example src/tools/math.py.');
 }
 $('add').onclick = addFile;
-$('filesButton').onclick = () => { $('files').classList.toggle('visible'); cm.refresh(); };
+$('filesButton').onclick = () => { $('files').classList.toggle('visible'); syncExplorer(); };
 $('fileMenu').onclick = () => {
   const old = project.active;
   const rename = copy => ask(copy ? 'Duplicate file' : 'Rename or move', old, name => {
@@ -280,24 +373,31 @@ $('fileMenu').onclick = () => {
     }
     updateTargets(); activate(name);
   }, 'Update references in source and tasks after renaming.');
-  sheet(old, button('New file',addFile), button('Rename or move',()=>rename(false)), button('Duplicate',()=>rename(true)),
-    button('Close tab',() => {
-      project.tabs = project.tabs.filter(t => t !== old);
-      activate(project.tabs.at(-1) || fileNames().find(p => p !== old) || old);
+  sheet(old, ...(!binary(old) && runnable(old) && !old.endsWith('.d.ts') ? [
+    button(webEntry(old) ? 'Preview this file' : 'Run this file',()=>{
+      closeSheet(); project.target=''; project.entry=old; updateTargets(); mark(); run();
+    },'primary')] : []),
+    sectionHeading('File actions'),actionRow('New file','plus',addFile), actionRow('Rename or move','edit',()=>rename(false)), actionRow('Duplicate','copy',()=>rename(true)),
+    actionRow('Close tab','close',() => {
+      closeTab(old);
       closeSheet();
-    }),button('Delete file',()=>confirmAction('Delete file?',old,'Delete',()=>{
+    }),actionRow('Delete file','delete',()=>confirmAction('Delete file?',old,'Delete',()=>{
       if (fileNames().length === 1) return notice('Keep at least one file.');
       delete project.files[old]; docs.delete(old);
       project.tabs = project.tabs.filter(t => t !== old);
       updateTargets(); activate(project.tabs.at(-1) || fileNames()[0]);
-    })));
+    }),true));
 };
 function find() {
-  const query = field(cm.getSelection().slice(0,100), 'Search project');
+  const {box,input:query} = searchField('Search project');
+  query.value = cm.getSelection().slice(0,100);
   const replace = field('', 'Replace with');
-  const matches = element('div');
+  const matches = element('div',null,'matches');
+  const count = element('p');
+  count.setAttribute('role','status');
   const render = () => {
     matches.replaceChildren();
+    count.textContent = query.value?'No matches':'Search all text files · case-sensitive';
     if (!query.value) return;
     for (const path of fileNames().filter(p=>!binary(p))) {
       const lines = project.files[path].split('\n');
@@ -308,12 +408,13 @@ function find() {
         matches.append(card(`${path}:${i+1}`,lines[i].slice(Math.max(0,col-30),col+80),()=>{
           closeSheet(); activate(path,i+1); cm.setSelection(pos,{line:i,ch:col+query.value.length});
         }));
-        if (matches.childElementCount >= 60) return;
+        count.textContent = `${matches.childElementCount} matching ${matches.childElementCount===1?'line':'lines'}`;
+        if (matches.childElementCount >= 60) {count.textContent='First 60 matching lines';return;}
       }
     }
   };
   query.oninput = render;
-  sheet('Find in files',query,replace,button('Review replace all',()=>{
+  sheet('Find in files',box,replace,button('Review replace all',()=>{
     if (!query.value) return;
     const affected = fileNames().filter(p=>!binary(p) && project.files[p].includes(query.value));
     if (!affected.length) return notice('No matches.');
@@ -324,28 +425,50 @@ function find() {
       }
       mark();
     });
-  }),element('p','Case-sensitive · first 60 matching lines'),matches);
+  }),count,matches);
   render(); query.select();
 }
 $('search').onclick = find;
 function jump() { ask('Go to line',String(cm.getCursor().line+1),n=>{cm.setCursor(Math.max(0,Number(n)-1)||0,0);cm.focus();}); }
+$('position').onclick = jump;
 $('input').onclick = () => {
-  const text = element('textarea');
+  const type = ext(selectedEntry());
+  const clang = /^(c|cpp|cc|cxx)$/.test(type);
+  const language = type === 'c' ? 'C' : 'C++';
+  const standard = element('select',null,'standard');
+  standard.setAttribute('aria-label','Language standard');
+  if (clang) {
+    standard.add(new Option('Clang default',''));
+    for (const year of type === 'c' ? [11,17,23] : [11,14,17,20,23])
+      standard.add(new Option(`${language}${year} · GNU extensions`,(type==='c'?'gnu':'gnu++')+year));
+    standard.value = project.standards?.[language] || '';
+  }
+  const text = element('textarea',null,'stdin');
+  text.setAttribute('aria-label','Standard input');
+  text.placeholder = 'One line per input. Leave empty for no input.';
   text.value = project.stdin || ''; text.maxLength = 65536;
-  sheet('Standard input',element('p','Supplied before Run. JavaScript and TypeScript can read globalThis.stdin. Input stays in the project on this device.'), text,
-    button('Apply',()=>{ project.stdin=text.value; mark(); closeSheet(); },'primary'));
+  sheet(clang ? `${language} run options` : 'Standard input',
+    ...(clang ? [element('label','Language standard for this project'),standard,element('label','Standard input')] : []),
+    element('p',webEntry(selectedEntry()) ? 'Standalone modules can read globalThis.stdin. Browser receives this text when you preview a module.' :
+      'Supplied before execution. Choose Input in Terminal to try another value without editing the project.'),
+    ...(project.target ? [element('p','Explicit task settings override project defaults.')] : []), text,
+    button('Apply',()=>{
+      if (clang) project.standards = {...project.standards,[language]:standard.value};
+      project.stdin=text.value; mark(); closeSheet();
+    },'primary'));
 };
 function run() {
   if (!save()) return;
   if (!project.entry && !project.target) return notice('Add an entry file first.');
   const {id,entry,target,stdin=''} = project;
-  const start = browser => host('run',{id,entry,target,stdin,browser});
+  const web = webEntry(selectedEntry());
+  const start = () => host('run',{id,entry,target,stdin,theme:settings.theme,standards:project.standards,browser:web});
   const launch = () => {
-    if (settings.browser && project.imported && (target || /\.(html?|[jt]sx|controller\.ts)$/i.test(entry))) {
-      sheet('Preview imported code?',element('p','Browser opens a private copy of the public folder or component sources. Use it only for projects you trust. System WebView keeps the preview inside Coder, which has no internet permission.'),
-        button('Open in Colibry Browser',()=>{closeSheet();start(true);},'primary'),
-        button('Keep inside Coder',()=>{closeSheet();start(false);}));
-    } else start(settings.browser);
+    if (project.imported && web) {
+      sheet('Preview imported code?',element('p','Colibry Browser receives a temporary copy of the site or web sources, assets and module input. Open only projects you trust.'),
+        button('Open in Colibry Browser',()=>{closeSheet();start();},'primary'),
+        button('Cancel',closeSheet));
+    } else start();
   };
   if (target) confirmAction(`Run ${target}?`, project.files[configPath], 'Run tasks locally',launch);
   else launch();
@@ -353,26 +476,28 @@ function run() {
 function checkTypes() {
   if (!save()) return;
   closeSheet();
-  host('run',{id:project.id,entry:project.active,stdin:'',checkTypes:true});
+  host('run',{id:project.id,entry:project.active,stdin:'',theme:settings.theme,checkTypes:true});
 }
 $('run').onclick = run;
 $('tools').onclick = () => sheet(project.name,
-  button('Save now',()=>{save();closeSheet();}),
-  ...(['ts','tsx'].includes(ext(project.active)) ? [button('Check TypeScript types',checkTypes)] : []),
-  button('Export ZIP',()=>{if(save()){host('export',project.id);closeSheet();}}),
-  button('Rename project',()=>ask('Project name',project.name,n=>{project.name=n;$('projectName').textContent=n;mark();})),
-  button('Edit tasks',()=>{
+  sectionHeading('Project'),actionRow('Save now','save',()=>{if(save())closeSheet();}),
+  actionRow('Export ZIP','export',()=>{if(save()){host('export',project.id);closeSheet();}}),
+  actionRow('Rename project','edit',()=>ask('Project name',project.name,n=>{project.name=n;$('projectName').textContent=n;mark();})),
+  sectionHeading('Workspace'),
+  ...(['ts','tsx'].includes(ext(project.active)) ? [actionRow('Check TypeScript types','check',checkTypes)] : []),
+  actionRow('Edit tasks','terminal',()=>{
     if (!Object.hasOwn(project.files,configPath)) project.files[configPath]=JSON.stringify({targets:{Main:{entry:project.entry}}},null,2);
     activate(configPath);closeSheet();
-  }),button('Go to line',jump),button('Settings',preferences),
-  button('Delete project',()=>confirmAction('Delete project?',`${project.name} and all its files will be removed.`, 'Delete permanently',()=>{
+  }),actionRow('Go to line','code',jump),actionRow('Settings','settings',preferences),
+  actionRow('Delete project','delete',()=>confirmAction('Delete project?',`${project.name} and all its files will be removed.`, 'Delete permanently',()=>{
     host('delete',project.id);dirty=false;home();
-  })));
+  }),true));
 
 window.coderBack = () => {
   if ($('sheet').open) closeSheet();
   else if (!project) return false;
-  else if (innerWidth <= 740 && $('files').classList.contains('visible')) $('files').classList.remove('visible');
+  else if ($('work').classList.contains('focused')) focusMode(false);
+  else if (innerWidth <= 740 && $('files').classList.contains('visible')) $('scrim').click();
   else home();
   return true;
 };
@@ -386,7 +511,7 @@ window.coderEvent = (event,data) => {
   else if (event === 'generated') {
     const {id,files}=JSON.parse(data);
     if (project?.id !== id) return;
-    const review = element('div');
+    const review = element('div',null,'review');
     let previewBudget = 24000;
     for (const [path,content] of Object.entries(files)) {
       const details = element('details');
@@ -412,6 +537,11 @@ window.coderEvent = (event,data) => {
   } else notice(data);
 };
 
+function updatePosition() {
+  const cursor=cm.getCursor();
+  $('position').textContent=cm.somethingSelected() ? `${Math.abs(cm.indexFromPos(cm.getCursor('to'))-cm.indexFromPos(cm.getCursor('from')))} selected` : `Ln ${cursor.line+1} · Col ${cursor.ch+1}`;
+  $('keys').classList.toggle('selection',cm.somethingSelected());
+}
 async function init() {
   const modes = ['xml','javascript','css','htmlmixed','jsx','python','sql','clike','dart','go','rust','erlang','markdown'];
   const addons = ['edit/closebrackets','edit/matchbrackets','fold/foldcode','fold/foldgutter','fold/brace-fold','fold/indent-fold','fold/xml-fold','hint/show-hint','hint/anyword-hint','selection/active-line'];
@@ -424,15 +554,26 @@ async function init() {
     theme:'coder', lineNumbers:true, matchBrackets:true, autoCloseBrackets:true, styleActiveLine:true,
     lineWrapping:settings.wrap, tabSize:4, indentUnit:2, foldGutter:true, inputStyle:'contenteditable',
     gutters:['CodeMirror-linenumbers','CodeMirror-foldgutter'],
-    extraKeys:{'Ctrl-S':save,'Ctrl-Enter':run,'Ctrl-F':find,'Ctrl-G':jump,'Ctrl-Space':complete,Tab:'indentMore','Shift-Tab':'indentLess'}
+    extraKeys:{'Ctrl-A':'selectAll','Ctrl-S':save,'Ctrl-Enter':run,'Ctrl-F':find,'Ctrl-G':jump,'Ctrl-Space':complete,Tab:'indentMore','Shift-Tab':'indentLess'}
   });
   cm.on('change',()=>{
     if (!project || changing || binary(project.active)) return;
     project.files[project.active]=cm.getValue(); mark();
   });
-  cm.on('cursorActivity',()=>{
-    const cursor=cm.getCursor(); $('position').textContent=`Ln ${cursor.line+1} · Col ${cursor.ch+1}`;
-  });
+  cm.on('cursorActivity',updatePosition);
+  for (const action of ['Select all','Paste','Copy','Cut','Delete']) {
+    const b = button(action,()=>{
+      cm.focus();
+      if (binary(project.active)) return notice('Binary files are read-only.');
+      if (action==='Select all') return cm.execCommand('selectAll');
+      if (action==='Paste') return cm.replaceSelection(host('paste'),'end','paste');
+      if (!cm.somethingSelected()) return notice('Select text first.');
+      if (action!=='Delete') host('copy',cm.getSelection());
+      if (action!=='Copy') cm.replaceSelection('','end','cut');
+    },'editAction');
+    b.onmousedown=e=>e.preventDefault();
+    $('keys').append(b);
+  }
   const commands = { '↶':'undo', '↷':'redo', '⇥':'indentMore', '⇤':'indentLess', '←':'goCharLeft', '→':'goCharRight' };
   for (const key of [...Object.keys(commands),'Hint','{','}','(',')','[',']','<','>','/','=',';',':','"',"'",'`','_','|','&','!']) {
     const b=button(key,()=>{
@@ -441,6 +582,8 @@ async function init() {
       else if (commands[key]) cm.execCommand(commands[key]);
       else if (!binary(project.active)) cm.replaceSelection(key,'end');
     });
+    if (commands[key]) b.setAttribute('aria-label',commands[key].replace(/[A-Z]/g,c=>' '+c.toLowerCase()));
+    if (key==='↶' || key==='↷') b.replaceChildren(icon(commands[key]));
     b.onmousedown=e=>e.preventDefault();
     $('keys').append(b);
   }

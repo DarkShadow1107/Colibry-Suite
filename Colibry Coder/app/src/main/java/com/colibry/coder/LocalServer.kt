@@ -96,7 +96,8 @@ internal class LocalServer(
                 }
                 editor && path.startsWith("Outfit-") -> assets.open(path)
                 editor -> assets.open("editor/$path")
-                path.startsWith("_run/") && path != "_run/input.json" -> assets.open("runner/" + path.removePrefix("_run/"))
+                path.startsWith("_run/") && path != "_run/input.json" && path != "_run/terminal.json" ->
+                    assets.open("runner/" + path.removePrefix("_run/"))
                 else -> {
                     var data = lookup(path)
                     if (data == null && '.' !in path.substringAfterLast('/')) {

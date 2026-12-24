@@ -34,20 +34,22 @@ internal class BrowserPreview(private val context: Context) {
 
     private fun publicPath(name: String) = validPath(name) && name.split('/').none { it.startsWith('.') } &&
         !name.startsWith("_run/") && !name.startsWith("_tools/") &&
-        name.substringAfterLast('.').lowercase() !in setOf("pem","key","sqlite","db","env","p12","pfx","jks","keystore")
+        name.substringAfterLast('.').lowercase() !in setOf("pem","key","sqlite","db","env","p12","pfx","jks","keystore",
+            "c","cc","cpp","cxx","h","hpp","py","sql","cs","java","kt","dart","rs","go","ex","exs")
 
     // Direct web targets can skip creating a runner WebView entirely. Dependent
     // targets first run in Coder, which then passes the resulting public site.
-    fun webTask(request: JSONObject): JSONObject? {
-        if (request.optBoolean("checkTypes")) return null
+    fun selectedTask(request: JSONObject): JSONObject {
         val name = request.optString("target")
-        val task = if (name.isBlank()) request else JSONObject(request.getJSONObject("files").getString(".colibry/project.json"))
+        return if (name.isEmpty()) request else JSONObject(request.getJSONObject("files").getString(".colibry/project.json"))
             .getJSONObject("targets").getJSONObject(name)
-        val path = task.getString("entry")
-        val ext = path.substringAfterLast('.').lowercase()
-        if (ext !in listOf("html","htm","jsx","tsx") && !path.endsWith(".controller.ts")) return null
-        return task
     }
+
+    fun webTask(request: JSONObject): JSONObject? = if (request.optBoolean("checkTypes")) null else
+        selectedTask(request).takeIf {
+            it.getString("entry").substringAfterLast('.').lowercase() in
+                setOf("html", "htm", "css", "js", "mjs", "ts", "jsx", "tsx")
+        }
 
     fun direct(request: JSONObject): Intent? {
         val task = webTask(request) ?: return null
@@ -75,24 +77,28 @@ internal class BrowserPreview(private val context: Context) {
             }
         }
         if (!modules.has(path)) return null
+        val ext = path.substringAfterLast('.').lowercase()
         val input = JSONObject().put("browserSession", true).put("files", modules).put("entry", path)
-            .put("stdin", task.optString("stdin", stdin))
+        if (ext != "css") input.put("stdin", task.optString("stdin", stdin))
             .put("controllers", task.optJSONArray("controllers"))
         val assets = context.assets
         return packageSite("_run/index.html") { zip ->
             zip.add("_run/input.json", input.toString().toByteArray())
             for (file in modules.keys()) {
-                if (file.substringAfterLast('.').lowercase() in listOf("svg","png","jpg","jpeg","webp","gif","woff","woff2")) {
+                if (file.substringAfterLast('.').lowercase() in listOf("css","svg","png","jpg","jpeg","webp","gif","woff","woff2")) {
                     zip.add(file, bytes(modules.get(file)))
                 }
             }
             for (file in listOf("index.html", "run.js", "web.js", "runtime.js")) {
                 assets.open("runner/$file").use { zip.add("_run/$file", it.readBytes()) }
             }
-            val scripts = listOf("typescript/lib/typescript.js", "react/umd/react.production.min.js",
-                "react-dom/umd/react-dom.production.min.js", "reflect-metadata/Reflect.js", "common/constants.js",
+            val scripts = mutableListOf<String>()
+            if (ext != "css") scripts.add("typescript/lib/typescript.js")
+            if (ext in listOf("jsx", "tsx")) scripts.addAll(listOf("react/umd/react.production.min.js",
+                "react-dom/umd/react-dom.production.min.js"))
+            if (path.endsWith(".controller.ts") || task.has("controllers")) scripts.addAll(listOf("reflect-metadata/Reflect.js", "common/constants.js",
                 "common/utils/shared.utils.js", "common/enums/request-method.enum.js",
-                "common/decorators/core/controller.decorator.js", "common/decorators/http/request-mapping.decorator.js")
+                "common/decorators/core/controller.decorator.js", "common/decorators/http/request-mapping.decorator.js"))
             for (script in scripts) {
                 assets.open("tools/$script.asset").use { zip.add("_tools/$script", it.readBytes()) }
             }

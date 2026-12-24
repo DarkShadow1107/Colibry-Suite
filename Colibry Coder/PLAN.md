@@ -2,7 +2,7 @@
 
 <img src="icon.png" alt="Colibry Coder: code brackets around a Run button" width="112">
 
-**Status: initial implementation, 0.1.0+1.** See the [guide and compatibility table](README.md) for what works in the browser fixtures, what is experimental and what remains. This roadmap describes the intended full IDE. Its acceptance criteria still require Android testing.
+**Status: 0.5.0+5.** The workspace supports pinned projects, selection shortcuts, searchable starters, file filtering and focus mode. Terminal, preview controls and SQLite results follow the editor palette. Web targets require Colibry Browser. See the [guide and compatibility table](README.md) for desktop fixture coverage and experimental tools. Android testing remains pending.
 
 Colibry Coder is an Android IDE for people who used Dcoder to write and run code on their phones. A student should be able to open a project on a train, fix a Python script, query a local database and test a web page in airplane mode. The same project should still work if a hosted service disappears.
 
@@ -87,8 +87,8 @@ All rows are **planned capabilities**. Highlighting, diagnostics, compiling, run
 
 | Technology | Proposed local execution path | Acceptance example and limits |
 |---|---|---|
-| HTML / CSS | Serve the project root selected for preview; use Android System WebView for layout, fonts, media and DOM | Navigate between two pages, load local fonts and images, resize the viewport and inspect CSS changes. Browser features depend on the installed WebView. |
-| JavaScript | WebView for browser scripts and ES modules; a separate embedded JS engine for console programs | Handle input, update the DOM, import a sibling module and fetch local JSON. Label Node-specific APIs separately. |
+| HTML / CSS | Serve the selected public directory in Colibry Browser. Provide sample markup for standalone CSS. | Navigate between two pages, load local fonts and images, resize the viewport and inspect CSS changes. |
+| JavaScript | Preview browser scripts, standalone modules and console output in Colibry Browser. | Handle input, update the DOM, import a sibling module and fetch local JSON. Label Node-specific APIs separately. |
 | TypeScript | Bundle the TypeScript compiler, declarations and a local bundler. Type-check separately from transpilation. | Compile a multi-file project, link diagnostics and source maps to `.ts` files and run the emitted JavaScript. |
 | React | Ship pinned React and React DOM dependencies with local JSX/TSX transformation and bundling | Render components, change state on click, import CSS and rebuild on save. No CDN or online package install. |
 | Next.js | Start with a pinned static export toolchain in a compatible local Node environment. Prototype Node, native compiler bindings and server rendering separately. | Navigate between exported routes with client hydration. Only offer server components requiring a live server, API routes or SSR after a matching runtime passes offline tests. |
@@ -109,13 +109,13 @@ All rows are **planned capabilities**. Highlighting, diagnostics, compiling, run
 
 ## Local web preview
 
-Colibry Browser is the preferred web preview. It owns a private GeckoView session and a per-preview loopback server. Coder itself has no internet permission and supports a standalone System WebView preview through an in-process request handler. The browser runs DOM events, modules, timers and same-origin requests. A server-side framework needs its own runtime.
+Colibry Browser owns the private web session and a per-preview loopback server. Coder itself has no internet permission. The browser runs DOM events, modules, timers and same-origin requests. A server-side framework needs its own runtime.
 
 | Step | Behavior |
 |---|---|
-| Start | On **Run**, snapshot the chosen public directory. Bind a trusted server to `127.0.0.1` on an OS-assigned port for that run only. Show the active target, refresh and Stop. Never listen on Wi-Fi or expose an entire workspace. |
+| Start | On **Preview**, snapshot the chosen public directory. Bind a trusted server to `127.0.0.1` on an OS-assigned port for that run only. Show the active target, refresh and Stop. Never listen on Wi-Fi or expose an entire workspace. |
 | Serve | Support `GET` and `HEAD`, `index.html`, nested routes, query strings, correct MIME types and UTF-8. Include CSS, JS modules, JSON, fonts, SVG, images and WASM. Return real `404` and `405` responses. Offer explicit SPA fallback for HTML navigation only. |
-| Isolate | Browser verifies the signing certificate and calling package. Each preview has a fresh random `.localhost` host and port, with host and origin checks. The System WebView fallback uses a fresh virtual HTTPS origin without a socket. |
+| Isolate | Browser verifies the signing certificate and calling package. Each preview has a fresh random `.localhost` host and port, with host and origin checks. |
 | Render | Show the full page with navigation, back, reload, portrait/landscape sizes and a full-screen option. Keep the same origin across reloads in one run so relative paths, absolute asset paths and `fetch()` agree. |
 | Inspect | Collect console messages, script errors, missing files and request status with filename and line links. Map bundled traces to the original source when source maps exist. Limit log size. |
 | Update | Debounce saves, rebuild affected assets, then refresh after a successful write. Preserve the last working page on a build error. Offer manual reload for forms and stateful examples. |

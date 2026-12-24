@@ -5,13 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <base href="/">
 <title>Run · Coder</title>
+<script>
+window.coderSnapshot = fetch('/_run/input.json').then(response => response.json());
+if (location.search.startsWith('?terminal=')) {
+  window.coderInput = fetch('/_run/terminal.json').then(response => response.json());
+}
+</script>
 <style>
-body{margin:0;padding:16px;background:#10111a;color:#eff0fa;font:15px/1.5 monospace;overflow-wrap:anywhere}
-header{color:#ffbd7e;font:600 16px system-ui;margin-bottom:16px}
-pre{white-space:pre-wrap;margin:0} .error{color:#ff9698}
-table{border-collapse:collapse;min-width:100%;margin-bottom:20px}th,td{text-align:left;padding:8px 14px;border:1px solid #ffffff24}th{background:#292939}
-section{overflow:auto}iframe{border:0}#root iframe{position:fixed;inset:0;width:100%;height:100%;background:white}
-a,button{color:#ffbd7e}a{display:block;margin:10px 0}
+body{--bg:#0e101a;--surface:#181b29;--accent:#b9aeff;margin:0;padding:16px;background:var(--bg);color:#eff0fa;font:14px/1.6 monospace;overflow-wrap:anywhere}
+body[data-theme=Solar]{--bg:#18110f;--surface:#281c17;--accent:#ffba76}
+body[data-theme=Emerald]{--bg:#071613;--surface:#102521;--accent:#72e3bc}
+body[data-theme=Neon]{--bg:#160e21;--surface:#261831;--accent:#ff95d8}
+body[data-theme=Nothing]{--bg:#000;--surface:#121212;--accent:#fff}
+#status{color:var(--accent);font:600 15px/1.4 system-ui;margin-bottom:14px}
+#output pre{white-space:pre-wrap;margin:2px 0}#output .error{color:#ff9c95}
+.resultGrid{overflow:auto;max-height:62vh;border:1px solid #ffffff20;border-radius:14px;background:var(--surface);margin-top:16px}
+.resultGrid table{border-spacing:0;min-width:100%;white-space:pre;font:13px/1.5 monospace}
+.resultGrid :is(th,td){text-align:left;padding:10px 14px;border-bottom:1px solid #ffffff12;border-right:1px solid #ffffff12}
+.resultGrid th{position:sticky;top:0;background:var(--surface);color:var(--accent);font-weight:bold}
+.resultGrid tr:nth-child(even){background:#ffffff06}
+.resultGrid .null{color:#acaec1;font-style:italic}
+#output .resultGrid+pre{color:#b6b9cb;font:13px system-ui;margin:9px 0 18px}
+#output{overflow:auto}iframe{border:0}#root iframe{position:fixed;inset:0;width:100%;height:100%;background:white}
+a,button{color:var(--accent)}a{display:block;margin:10px 0}
 </style>
 </head>
 <body>

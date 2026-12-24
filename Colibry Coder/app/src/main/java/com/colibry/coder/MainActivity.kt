@@ -81,6 +81,18 @@ class MainActivity : ComponentActivity() {
         fun call(action: String, argument: String): String = try {
             val value: Any = when (action) {
                 "list" -> projects.list()
+                "copy" -> {
+                    getSystemService(android.content.ClipboardManager::class.java)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("Code", argument))
+                    true
+                }
+                "paste" -> {
+                    val clip = getSystemService(android.content.ClipboardManager::class.java).primaryClip
+                    val text = clip?.getItemAt(0)?.text?.toString()
+                    require(!text.isNullOrEmpty()) { "Copy some text first." }
+                    require(text.length <= 1_000_000) { "Paste up to one million characters at once." }
+                    text
+                }
                 "read" -> projects.read(argument)
                 "save" -> projects.save(JSONObject(argument))
                 "delete" -> { projects.delete(argument); true }
@@ -93,6 +105,7 @@ class MainActivity : ComponentActivity() {
                 }
                 "run" -> {
                     val request = JSONObject(argument)
+                    val theme = request.optString("theme")
                     val id = request.getString("id")
                     val files = projects.read(id).getJSONObject("files")
                     checkFiles(files)
@@ -101,7 +114,7 @@ class MainActivity : ComponentActivity() {
                     generated.delete()
                     runOnUiThread {
                         running = id
-                        runProject.launch(Intent(this@MainActivity, RunActivity::class.java))
+                        runProject.launch(Intent(this@MainActivity, RunActivity::class.java).putExtra("theme", theme))
                     }
                     true
                 }

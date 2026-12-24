@@ -2,6 +2,7 @@
   "Agent": { "source": "../Colibry Agent/icon.png" },
   "Dots": { "source": "../Colibry Dots/icon.png" },
   "Coder": { "source": "../Colibry Coder/icon.png" },
+  "UI": { "source": "../Colibry UI/icon.png" },
   "Phone": { "sheet_crop": [108, 41] },
   "Notes": { "sheet_crop": [397, 41] },
   "Island": { "sheet_crop": [681, 41] },

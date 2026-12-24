@@ -25,6 +25,7 @@
         <package android:name="com.colibry.agent"/>
         <package android:name="com.colibry.dots"/>
         <package android:name="com.colibry.coder"/>
+        <package android:name="com.colibry.ui"/>
     </queries>
     <application android:label="Center" android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher" android:roundIcon="@mipmap/ic_launcher_round"

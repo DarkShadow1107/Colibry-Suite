@@ -1,0 +1,3 @@
+<dream xmlns:android="http://schemas.android.com/apk/res/android"
+    android:settingsActivity="com.colibry.ui.MainActivity"
+    android:previewImage="@drawable/colibry_launcher_art"/>

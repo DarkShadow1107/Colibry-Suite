@@ -80,6 +80,33 @@ def wanted(name, path):
 
 
 def transformed(name, path, data):
+    if name == "clang-wasm" and path == "dist/clang-wasm.global.js":
+        # 0.3.0 has a WASI files option but the public run wrapper drops it.
+        # Forward per-call data to the sandbox only, never the compiler sysroot.
+        for before, after in (
+            (b'T={code:l,input:f??""', b'T={files:u.files,code:l,input:f??""'),
+            (b'function kr(n,{args:e,input:t})', b'function kr(n,{args:e,input:t,files:projectFiles})'),
+            (b'j_(n,{args:e,stdin:Dr(t)', b'j_(n,{files:projectFiles,args:e,stdin:Dr(t)'),
+        ):
+            if data.count(before) != 1:
+                raise ValueError("Check pinned Clang WASI file forwarding")
+            data = data.replace(before, after)
+    if name == "browser-elixir" and path == "public/wasm/popcorn_iframe.js":
+        # The included single-threaded VM registers its Elixir receiver
+        # synchronously. Install the iframe's interop callbacks before boot.
+        args = b'arguments: ["/data/bundle.avm"],'
+        ready = b'return resultPromise;'
+        if data.count(args) != 1 or data.count(ready) != 1:
+            raise ValueError("Check AtomVM startup ordering")
+        data = data.replace(args, b'noInitialRun: true,').replace(
+            ready, b'Module.callMain(["/data/bundle.avm"]); return resultPromise;')
+    if name == "kotlin-wasm" and path == "dist/kotlin-wasm.global.js":
+        # 0.4.1 nests JS data URLs in single-quoted imports. encodeURIComponent
+        # leaves apostrophes intact, breaking the generated Wasm glue.
+        original = b'"data:text/javascript;charset=utf-8,"+encodeURIComponent(e)'
+        if data.count(original) != 1:
+            raise ValueError("Check Kotlin's generated module URL encoding")
+        data = data.replace(original, original + b""".replaceAll("'", "%27")""")
     if name == "dart-wasm" and path.endswith(".js"):
         # Resolve Flutter's renderer from the same private origin, including srcdoc.
         data = data.replace(SKIA.encode(), b"/_tools/canvas/")

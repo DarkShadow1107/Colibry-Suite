@@ -124,22 +124,25 @@ Describe 'Independent beta releases' {
     $Pub = $Key.ExportParameters($false)
     Publish-ColibryRelease $Registry $Apps $Versions ([datetime]::MinValue) 6>$null
     $Calls[0] | Should Be 'draft'
-    $Calls.Count | Should Be 28
+    $Calls.Count | Should Be 29
     $Calls[-2] | Should Be 'colibry-catalog.json'
     $Calls[-1] | Should Be 'publish'
     $Key = [Security.Cryptography.RSA]::Create()
     $Key.ImportParameters($Pub)
     $Catalog = Read-ColibryCatalog (Get-Content "$Dist/colibry-catalog.json" -Raw | ConvertFrom-Json) $Key 'beta-1'
     $Key.Dispose()
-    $Catalog.apps.Count | Should Be 22
-    $Catalog.apps[-3].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
-    $Catalog.apps[-3].versionName | Should Be $Versions['Agent'].Name
-    $Catalog.apps[-2].asset | Should Be 'Colibry-Dots-arm64-v8a.apk'
-    $Catalog.apps[-2].versionName | Should Be $Versions['Dots'].Name
-    $Catalog.apps[-2].packageName | Should Be 'com.colibry.dots'
-    $Catalog.apps[-1].asset | Should Be 'Colibry-Coder-arm64-v8a.apk'
-    $Catalog.apps[-1].versionName | Should Be $Versions['Coder'].Name
-    $Catalog.apps[-1].packageName | Should Be 'com.colibry.coder'
+    $Catalog.apps.Count | Should Be 23
+    $Catalog.apps[-4].asset | Should Be 'Colibry-Agent-arm64-v8a.apk'
+    $Catalog.apps[-4].versionName | Should Be $Versions['Agent'].Name
+    $Catalog.apps[-3].asset | Should Be 'Colibry-Dots-arm64-v8a.apk'
+    $Catalog.apps[-3].versionName | Should Be $Versions['Dots'].Name
+    $Catalog.apps[-3].packageName | Should Be 'com.colibry.dots'
+    $Catalog.apps[-2].asset | Should Be 'Colibry-Coder-arm64-v8a.apk'
+    $Catalog.apps[-2].versionName | Should Be $Versions['Coder'].Name
+    $Catalog.apps[-2].packageName | Should Be 'com.colibry.coder'
+    $Catalog.apps[-1].asset | Should Be 'Colibry-UI-arm64-v8a.apk'
+    $Catalog.apps[-1].versionName | Should Be $Versions['UI'].Name
+    $Catalog.apps[-1].packageName | Should Be 'com.colibry.ui'
     $Catalog.apps[14].asset | Should Be 'Colibry-Watch-arm64-v8a.apk'
     $Catalog.wearApps.Count | Should Be 3
     $Catalog.wearApps[0].asset | Should Be 'Colibry-Watch-wear-armeabi-v7a.apk'
@@ -190,11 +193,11 @@ Describe 'Registry-driven app selection' {
     $Failure | Should Match 'Missing Coder offline asset'
   }
   It 'includes every app without changing existing numeric selections' {
-    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 24
+    @(Resolve-ZenithApps -Apps $Apps -Selection all).Count | Should Be 25
     @(Resolve-ZenithApps -Apps $Apps -Selection '20')[0].Name | Should Be 'Center'
     @(Resolve-ZenithApps -Apps $Apps -Selection '13')[0].Name | Should Be 'Desktop'
     @(Resolve-ZenithApps -Apps $Apps -Selection 'Weather,Island').Count | Should Be 2
-    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 24
+    @(Resolve-ZenithApps -Apps $Apps -Selection '0').Count | Should Be 25
     @(Resolve-ZenithApps -Apps $Apps -Selection '21')[0].Name | Should Be 'Center-WearOS'
     $Agent = @(Resolve-ZenithApps -Apps $Apps -Selection '22')[0]
     $Agent.Name | Should Be 'Agent'
@@ -209,7 +212,12 @@ Describe 'Registry-driven app selection' {
     $Coder.Type | Should Be 'native'
     @(Get-ColibryApks $Coder @('armeabi-v7a','arm64-v8a','x86_64')).Count | Should Be 1
     (Get-ColibryApks $Coder).Name | Should Be 'Colibry-Coder-arm64-v8a.apk'
-    foreach ($Name in @('Audio', 'Converter', 'Messages', '25')) {
+    $Ui = @(Resolve-ZenithApps -Apps $Apps -Selection '25')[0]
+    $Ui.Name | Should Be 'UI'
+    $Ui.Type | Should Be 'native'
+    @(Get-ColibryApks $Ui @('armeabi-v7a','arm64-v8a','x86_64')).Count | Should Be 3
+    (Get-ColibryApks $Ui).Name | Should Be 'Colibry-UI-arm64-v8a.apk'
+    foreach ($Name in @('Audio', 'Converter', 'Messages')) {
       $Rejected = $false
       try { $null = Resolve-ZenithApps -Apps $Apps -Selection $Name -ErrorAction Stop }
       catch { $Rejected = $true }
@@ -229,6 +237,16 @@ Describe 'Registry-driven app selection' {
     (Get-ZenithNativeProjectPath -Path (Join-Path $Root 'Colibry Island')) | Should Be (Join-Path $Root 'Colibry Island')
     (Get-ZenithNativeProjectPath -Path (Join-Path $Root 'Colibry Desktop')) | Should Be (Join-Path $Root 'Colibry Desktop/android')
     (Find-ZenithNativeOutputPath -AppPath (Join-Path $Root 'Colibry Island')) | Should Be (Join-Path $Root 'Colibry Island/app/build/outputs/apk/release')
+  }
+  It 'registers Colibry UI as a multi-ABI HOME launcher' {
+    $Ui = Join-Path $Root 'Colibry UI'
+    $Manifest = [xml](Get-Content (Join-Path $Ui 'app/src/main/AndroidManifest.xml') -Raw)
+    $HomeCategory = $Manifest.SelectSingleNode("//*[local-name()='activity' and @*[local-name()='name' and .='.MainActivity']]//*[local-name()='category' and @*[local-name()='name' and .='android.intent.category.HOME']]")
+    $Studio = $Manifest.SelectSingleNode("//*[local-name()='activity' and @*[local-name()='name' and .='.StudioActivity']]//*[local-name()='category' and @*[local-name()='name' and .='android.intent.category.LAUNCHER']]")
+    $HomeCategory | Should Not BeNullOrEmpty
+    $Studio | Should Not BeNullOrEmpty
+    (Get-ZenithNativeProjectPath -Path $Ui) | Should Be $Ui
+    (Get-ColibryRelease $Ui).Code | Should Be 1
   }
   It 'uses Colibry artifact filenames in build, collection, and manifest scripts' {
     foreach ($Script in @('build_all.ps1', 'collect_arm64.ps1', 'release_manifest.ps1')) {

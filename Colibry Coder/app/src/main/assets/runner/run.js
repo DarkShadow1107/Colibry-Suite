@@ -6,27 +6,60 @@ const tools = name => new URL('/_tools/' + name, location.href).href;
 const extension = path => path.split('.').pop().toLowerCase();
 const folder = path => path.slice(0, path.lastIndexOf('/') + 1);
 let remaining = 64000;
+let terminal = false, lines = 0, exitCode = null;
+let pending = '', pendingKind = '', pendingCount = 0, flushTimer;
+function flush() {
+  clearTimeout(flushTimer);
+  if (!pendingCount) return;
+  const kind = pendingKind, text = pending;
+  pending = ''; pendingCount = 0;
+  send(kind,text);
+}
+// Only the isolated Coder runner opts in. Browser sessions have no native output channel.
+function send(kind,text) {
+  if (terminal) prompt('coder:terminal',JSON.stringify({kind,text}));
+}
+function stage(text) {
+  flush();
+  statusBar.textContent = text;
+  send('stage',text);
+}
 const stringify = value => {
   if (typeof value !== 'object') return String(value);
   try { return JSON.stringify(value); } catch { return String(value); }
 };
 function write(text, error = false) {
-  if (remaining <= 0 || output.childElementCount > 500) return;
-  const line = document.createElement('pre');
-  line.textContent = String(text).slice(0,remaining);
-  if (error) line.className = 'error';
-  remaining -= line.textContent.length + 1;
-  if (remaining <= 0) line.textContent += '\n[output truncated]';
-  output.append(line);
+  if (remaining <= 0) return;
+  const value = String(text);
+  let chunk = value.slice(0,remaining);
+  const truncated = value.length > remaining || ++lines >= 500;
+  remaining = truncated ? 0 : remaining - chunk.length;
+  if (truncated || !remaining) chunk += '\n[output truncated]';
+  if (terminal) {
+    // Each prompt blocks the renderer. Coalesce bursts while preserving stream order.
+    const kind = error ? 'error' : 'output';
+    if (pendingCount && pendingKind !== kind) flush();
+    if (!pendingCount) flushTimer = setTimeout(flush, 16);
+    pendingKind = kind;
+    pending += chunk + (chunk.endsWith('\n') ? '' : '\n');
+    if (++pendingCount >= 64 || pending.length >= 8192 || lines === 1) flush();
+  } else {
+    const line = document.createElement('pre');
+    line.textContent = chunk;
+    if (error) line.className = 'error';
+    output.append(line);
+  }
 }
+const scripts = new Map();
 function script(path) {
-  return new Promise((resolve,reject) => {
+  if (!scripts.has(path)) scripts.set(path,new Promise((resolve,reject) => {
     const tag = document.createElement('script');
     tag.src = tools(path);
     tag.onload = resolve;
     tag.onerror = () => reject(Error('Unavailable offline tool: ' + path));
     document.head.append(tag);
-  });
+  }));
+  return scripts.get(path);
 }
 function order(project) {
   if (!project.target) return [{entry:project.entry,controllers:project.controllers}];
@@ -54,7 +87,7 @@ function publicSite(files, task) {
     if (!path.startsWith(base)) continue;
     const name = path.slice(base.length);
     if (name.split('/').some(part => part.startsWith('.')) || /^_(run|tools)\//.test(name)) continue;
-    if (/\.(pem|key|sqlite|db|env|p12|pfx|jks|keystore)$/i.test(name)) continue;
+    if (/\.(pem|key|sqlite|db|env|p12|pfx|jks|keystore|c|cc|cpp|cxx|h|hpp|py|sql|cs|java|kt|dart|rs|go|ex|exs)$/i.test(name)) continue;
     site[name] = content;
   }
   const start = task.entry.slice(base.length);
@@ -62,15 +95,31 @@ function publicSite(files, task) {
   return {site,start,root:base};
 }
 function failure(error) {
-  statusBar.textContent = 'Run stopped';
-  write(error?.stack || error, true);
+  stage('Run stopped');
+  write(terminal ? error?.message || error : error?.stack || error, true);
+  flush();
 }
 window.addEventListener('error', event => failure(event.error || event.message));
 window.addEventListener('unhandledrejection', event => failure(event.reason));
 let browserSession = false;
 async function runProject() {
-  const project = await (await fetch('/_run/input.json')).json();
+  // Overlap loading the selected tool's bootstrap with parsing the project.
+  const ext = new URLSearchParams(location.search).get('terminal');
+  const bootstrap = {c:'clang-wasm/dist/clang-wasm.global.js',java:'java-wasm/dist/java-wasm.iife.js',
+    kt:'kotlin-wasm/dist/kotlin-wasm.global.js',go:'go2js/build/go2js.js',cs:'blazor-wasm/blazor-wasm.js',
+    dart:'dart-wasm/dist/dart-wasm.iife.js',py:'pyodide/pyodide.js'};
+  const key = ['cc','cpp','cxx'].includes(ext) ? 'c' : ext;
+  if (window.coderInput && Object.hasOwn(bootstrap,key)) script(bootstrap[key]).catch(()=>{});
+  const project = await (window.coderSnapshot || fetch('/_run/input.json').then(r=>r.json()));
+  delete window.coderSnapshot;
+  if (window.coderInput) {
+    project.runInput = (await window.coderInput).runInput;
+    project.nativeTerminal = true;
+    delete window.coderInput;
+  }
   browserSession = project.browserSession === true;
+  document.body.dataset.theme = project.theme || 'Midnight';
+  terminal = !browserSession && project.nativeTerminal === true;
   const files = Object.assign(Object.create(null),project.files);
   const changes = Object.create(null);
   const tasks = order(project);
@@ -80,30 +129,33 @@ async function runProject() {
     const path = task.entry;
     const ext = extension(path);
     if (typeof files[path] !== 'string') throw Error(`Missing source: ${path}`);
-    statusBar.textContent = `Running ${path} · ${index+1}/${tasks.length}`;
+    exitCode = null;
+    stage(`${project.checkTypes ? 'Checking' : 'Running'} ${path} · ${index+1}/${tasks.length}`);
     if (ext === 'html' || ext === 'htm') {
       if (index !== tasks.length-1) throw Error('Preview must be the last step.');
       publication = publicSite(files, task);
       break;
     }
-    const input = String(task.stdin ?? project.stdin ?? '');
-    const context = {files, path, ext, input, task, source:files[path], changes};
+    const override = index === tasks.length - 1 ? project.runInput : undefined;
+    const input = String(override ?? task.stdin ?? project.stdin ?? '');
+    const standard = project.standards?.[ext === 'c' ? 'C' : 'C++'];
+    const context = {files, path, ext, input, task, source:files[path], changes, standard};
     if (project.deferComponent && index === tasks.length - 1) {
-      window.resumeComponent = () => webProgram(context).catch(failure);
       publication = {component:true};
     } else if (project.checkTypes) await checkTypes(files,path);
     else if (ext === 'sql') await sqlite(context);
     else if (ext === 'py') await python(context);
-    else if (['jsx','tsx','ts','js','mjs'].includes(ext)) await webProgram(context);
+    else if (['css','jsx','tsx','ts','js','mjs'].includes(ext)) await webProgram(context);
     else await compiled(context);
     Object.assign(files, changes);
   }
   statusBar.textContent = `${tasks.at(-1).entry} · ${((performance.now()-started)/1000).toFixed(2)} s`;
   if (Object.keys(changes).length) write('Return to the editor to review generated files.');
-  if (!browserSession && prompt('coder:result', JSON.stringify({...publication,changes})) !== 'ok') throw Error('Output rejected. Check Console and project size.');
+  flush();
+  if (!browserSession && prompt('coder:result', JSON.stringify({...publication,changes,exitCode})) !== 'ok') throw Error('Output rejected. Check Console and project size.');
 }
 runProject().catch(error=>{
   failure(error);
   // Keep the failure visible for inspection and discard all partial outputs.
-  if (!browserSession) prompt('coder:result','{}');
+  if (!browserSession) prompt('coder:result',JSON.stringify({failed:true,exitCode}));
 });

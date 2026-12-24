@@ -34,7 +34,12 @@ async function interpret({path, files, input}) {
   const libs = await (await fetch('/_tools/wasm-rustc/libraries.json')).json();
   if (!libs.length) throw Error('Empty Rust sysroot');
   const sysroot = new Map();
-  for (const lib of libs) sysroot.set(lib.slice(0, -3), await unpack(lib));
+  // Overlap two local streams without inflating the entire sysroot at once.
+  for (let i=0; i<libs.length; i+=2) {
+    const pair = libs.slice(i,i+2);
+    const bytes = await Promise.all(pair.map(unpack));
+    pair.forEach((lib,index)=>sysroot.set(lib.slice(0,-3),bytes[index]));
+  }
   const encoder = new TextEncoder();
   const sources = Object.entries(files).map(([name, text]) => [name, encoder.encode(text)]);
   const result = {stdout:'', stderr:''};
@@ -52,11 +57,12 @@ async function interpret({path, files, input}) {
     new PreopenDirectory('/', directory(sources))
   ];
   // The target describes Miri's emulated machine. Only WebAssembly runs on the device.
-  const wasi = new WASI(['miri', '--edition=2021', '--sysroot=/sysroot',
+  const wasi = new WASI(['miri', '--edition=2021', '--sysroot', '/sysroot',
     '--target=x86_64-unknown-linux-gnu', '--color=never', '-Zmiri-ignore-leaks',
     '-Zmiri-disable-isolation', './' + path], [], descriptors, {debug:false});
   const image = await unpack('bin/miri.opt.1718474653.wasm.gz');
   const {instance} = await WebAssembly.instantiate(image, {wasi_snapshot_preview1:wasi.wasiImport});
+  self.postMessage({ready:true});
   try { result.exitCode = wasi.start(instance); }
   catch (error) { result.trap = error.message; }
   return result;

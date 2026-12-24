@@ -26,7 +26,7 @@ function diagnostics(errors) {
     const path = error.file?.fileName.replace(/^\//,'') || '';
     const line = (position?.line || 0)+1;
     const message = ts.flattenDiagnosticMessageText(error.messageText,'\n');
-    write(`${path}:${line} · ${message}`,true);
+    write(`${path}:${line}: ${message}`,true);
     if (path) console.error(`coder:${path}:${line}: ${message}`);
   }
   throw Error('Check the TypeScript diagnostics above.');
@@ -109,6 +109,24 @@ function registerControllers(modules) {
 }
 
 async function webProgram({files,path,ext,input,task}) {
+  function stylesheet(name) {
+    const node = document.createElement(browserSession ? 'link' : 'style');
+    if (browserSession) {
+      node.rel = 'stylesheet';
+      node.href = '/' + name.split('/').map(encodeURIComponent).join('/');
+    } else node.textContent = files[name];
+    document.head.append(node);
+  }
+  if (ext === 'css') {
+    // A standalone sheet needs markup to style. Never interpolate project text into HTML.
+    stylesheet(path);
+    rootElement.innerHTML = `<main class="container"><article class="card">
+      <h1>Style preview</h1><p>Body text with <strong>bold</strong>, <em>italics</em> and a <a href="#sample">link</a>.</p>
+      <ul><li>First item</li><li>Second item</li></ul>
+      <label id="sample">Name <input placeholder="Your name"></label> <button class="primary">Continue</button>
+      </article></main>`;
+    return;
+  }
   const components = ['jsx','tsx'].includes(ext);
   const pages = /^(pages\/|app\/.*page\.)/.test(path);
   const controllers = task.controllers || (path.endsWith('.controller.ts') ? [path] : []);
@@ -127,15 +145,17 @@ async function webProgram({files,path,ext,input,task}) {
     experimentalDecorators:true, jsx:ts.JsxEmit.React, allowJs:true, inlineSources:true, inlineSourceMap:true
   };
   const cache = new Map();
-  function load(name) {
+  function load(name, asyncEntry=false) {
     if (cache.has(name)) return cache.get(name).exports;
     const module = {exports:{}};
     cache.set(name,module);
     if (name.endsWith('.css')) {
-      const style = document.createElement('style'); style.textContent=files[name]; document.head.append(style);
+      stylesheet(name);
     } else if (name.endsWith('.json')) module.exports=JSON.parse(files[name]);
     else {
-      const code=ts.transpileModule(files[name],{fileName:name,compilerOptions:options,reportDiagnostics:true});
+      // The .mjs suffix forces ES output in TypeScript even with CommonJS selected.
+      // Keep the original module path for resolution and source labels.
+      const code=ts.transpileModule(files[name],{fileName:name.replace(/\.mjs$/i,'.js'),compilerOptions:options,reportDiagnostics:true});
       diagnostics(code.diagnostics);
       function require(spec) {
         if (libraries.has(spec)) return libraries.get(spec);
@@ -143,7 +163,10 @@ async function webProgram({files,path,ext,input,task}) {
         return load(resolveModule(files,base));
       }
       const label = name.split('/').map(encodeURIComponent).join('/');
-      new Function('exports','module','require',code.outputText+`\n//# sourceURL=${location.origin}/${label}`)(module.exports,module,require);
+      const Factory = asyncEntry ? (async function(){}).constructor : Function;
+      const execute = new Factory('exports','module','require',code.outputText+`\n//# sourceURL=${location.origin}/${label}`);
+      const result = execute(module.exports,module,require);
+      if (asyncEntry) return result;
     }
     return module.exports;
   }
@@ -191,5 +214,5 @@ async function webProgram({files,path,ext,input,task}) {
     },children));
     libraries.set('next/navigation',{useRouter:()=>({push})});
     render(path);
-  } else load(path);
+  } else await load(path,true);
 }

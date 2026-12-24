@@ -1,0 +1,9 @@
+<resources>
+    <style name="ColibryUiTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:colorAccent">#A5F0E7</item>
+        <item name="android:windowBackground">#101322</item>
+    </style>
+</resources>

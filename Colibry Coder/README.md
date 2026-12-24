@@ -1,36 +1,92 @@
-# Colibry Coder · 0.1.0+1
+# Colibry Coder · 0.5.0+5
 
 <img src="icon.png" alt="Colibry Coder" width="92">
 
 An offline Android IDE for small projects. App 24 targets ARM64 phones and
 tablets on Android 12 or later. It needs a recent Android System WebView for
 the editor and local tools. Install a matching [Colibry Browser](../Colibry%20Browser/)
-0.98.0+105 or later for private GeckoView previews. No account or remote
-compiler is required. The initial implementation is awaiting Android validation.
+0.98.0+105 or later for web previews. No account or remote
+compiler is required. Android device validation is pending.
 
-## Try a project
+## Emulator screenshots
+
+<a href="screenshots/projects.png"><img src="screenshots/projects.png" width="280" alt="Coder project library on the Pixel 7 Pro emulator"></a>
+
+Captured on the Pixel 7 Pro Android 15 (API 35) emulator using the existing
+prebuilt APK. Source changes were not built for these captures.
+
+## Run a program
+
+Choose **New project → C++**, then **Run**. Coder opens Terminal
+and loads Clang locally. The starter includes `message.h` and prints
+`Hello, C++!`. The screen shows elapsed time, compile and execution times,
+and the program's exit code. Tap a linked diagnostic to return to its source
+line. **Stop** interrupts execution and keeps any output already received.
+**Copy** and **Clear** act on the displayed transcript. Swipe the Terminal
+toolbar to change font size or turn off **Follow** while reading earlier lines.
+
+To try input, replace `main.cpp` with:
+
+```cpp
+#include <iostream>
+int main() {
+    int number;
+    if (!(std::cin >> number)) return 1;
+    std::cout << number * 2 << '\n';
+}
+```
+
+In **Run options**, choose the C++ standard, enter `21` and tap **Apply**.
+Run to see `42`. In Terminal choose **Input** to repeat the run
+with different text. **Run again** reuses the same source snapshot. Go back
+to **Editor** to change the source or save different project defaults.
+Input is supplied before execution. Clang returns output when the program
+exits. The transcript is limited to 64,000 characters or 500 output events.
+
+Python, Java, Kotlin, C#, Go, Rust, Elixir, Dart console programs and
+TypeScript checks also use Terminal. Compiled programs show tool timings
+when supplied, otherwise elapsed load and task time or total time. The runner
+keeps the original source snapshot in memory for reruns, and starts a fresh
+renderer for each execution. SQLite keeps its results
+grid and Flutter keeps its widget view inside Coder. Only web previews can
+open Colibry Browser.
+
+## Preview a website
 
 1. Choose **New project → Interactive website**. Open **Files** and edit
    `public/style.css` or `public/ui/card.js`. Select `public/index.html` and
-   tap **Run**. Tap **Next plant** to exercise modules, JSON and DOM events.
+   tap **Preview**. Tap **Next plant** to exercise modules, JSON and DOM events.
+   Preview a CSS file alone to try it against sample markup. Choose the HTML
+   entry to see the stylesheet and scripts together on your own page.
 2. Try **Field guide → Task · Website**. Review the tasks and run them.
    SQLite seeds the database and selects rows, Python imports `labels.py`
-   and generates JSON, and the website reads it. Tap **Stop** and review the
+    and generates JSON, and the website reads it. Return to the editor and review the
    proposed files. Choose **Apply** to keep them or **Discard** to leave the
    saved project unchanged.
 3. Try **Garden API → Task · Garden**. A React component calls a local
    `@Get` method on a NestJS controller. Each tap changes the result.
-4. **Input** supplies text before a run. **Console** shows browser messages.
-   **Reload** in Browser refreshes the same site; **Reload** in the runner
-   repeats a task from its snapshot. Return to the editor and run again to
-   include changes. The runner has a two-minute startup/execution timeout.
+4. **Console** shows browser messages. **Reload** refreshes the same site.
+   Return to the editor and preview again to include changes. Coder limits
+   local task startup and execution to two minutes.
+
+Pin projects to keep them at the top of **Projects**. Search by name or entry
+file, or sort by recent activity, name or file count. **New project** lets you
+filter starters by category and search within a category.
 
 Use **Import** for a copy of a folder or ZIP. Pick a source file in the
-target selector or define tasks under **••• → Edit tasks**. Opening a project
+target selector or define tasks under **••• → Edit tasks**. **File** can
+also make the current file the target and run or preview it. Opening a project
 doesn't run its code. Edits autosave privately after a short pause. Export
 from **••• → Export ZIP** before uninstalling. A ZIP contains the project's
-files and any `.colibry/project.json`; editor state and the Input box remain
-private. External folders are never updated automatically.
+files and any `.colibry/project.json`. The ZIP excludes editor state, the Input
+box and project language standard preferences. External folders are never
+updated automatically.
+
+Use **Files** to filter paths. Tap the line and column indicator to jump to
+a line. The expand icon enters focus mode; tap it again or press Back to
+restore the tabs and controls. **Settings** previews text size and theme
+changes. Terminal, the built-in preview controls and SQLite results follow
+the selected theme. Websites keep their own styles.
 
 Projects hold up to 400 files and 8 MiB of decoded data, with a 16 MiB
 serialized snapshot limit. Use UTF-8 for source. Binary assets are read-only
@@ -69,12 +125,15 @@ last. The preview root defaults to the directory containing the HTML file.
 ```
 
 `stdin` overrides the Input box for a task. SQL exports the last result set.
+For C/C++, `std` (for example `gnu++20`) overrides the project standard.
+An input override from Terminal applies only to the last task.
 Python runs from the project root and only proposes files named in `outputs`.
 Use `controllers` for a list of exported `.controller.ts` files in a TSX task.
 
 ## Compatibility
 
-Desktop browser checks exercise the editor, data pipeline and web examples.
+Desktop browser checks exercise the editor, data pipeline, web examples
+and C++ compilation, input, output and diagnostics.
 Android compilation, mobile memory limits and execution on a phone are unverified.
 
 | Target | Current scope |
@@ -86,7 +145,7 @@ Android compilation, mobile memory limits and execution on a phone are unverifie
 | NestJS | Real `@Controller` and `@Get` decorators, parameterless handlers and local fetch dispatch. No Node process, DI container, Express or network API. |
 | SQLite | sql.js, result grid (first 200 rows), up to 10,000 rows per result, optional JSON/CSV and reviewable database changes. |
 | Python | Pyodide CPython, bundled standard library, local imports, prefilled stdin and named outputs. No online wheel installation. |
-| C, C++ · experimental | Clang/WASI, quoted local headers and optional `sources` combined into one translation unit. |
+| C, C++ · experimental | Clang/WASI for `.c`, `.cpp`, `.cc` and `.cxx`, quoted local headers and optional `sources` combined into one translation unit. GNU C11/17/23 and C++11/14/17/20/23. |
 | Java, Kotlin · experimental | One source file per run. Java uses javac/TeaVM with optional `mainClass`. Kotlin uses K2/Wasm. Requires WebAssembly GC. |
 | C#/.NET, Elixir · experimental | Roslyn/Blazor console source and AtomVM/Popcorn script evaluation. No NuGet or Mix restore. |
 | Dart, Flutter · experimental | Local Dart web compiler with project Dart files; Flutter web widget preview in the tool's WebView sandbox. No native plugins or APK packaging. |
@@ -97,13 +156,16 @@ Android compilation, mobile memory limits and execution on a phone are unverifie
 Coder ships no Chromium binary. Its editor and runner use separate Android
 System WebViews with different data directories. Only the trusted editor has
 the project bridge. The runner receives a snapshot of the selected project
-and can propose changes for review. No Android internet permission is requested.
+and can propose changes for review. For console programs the isolated WebView
+hosts the toolchain offscreen. Native Android controls show the output and
+remain available during execution. Coder requests no internet permission.
 
-**Settings → Preview** defaults to Colibry Browser for HTML and component
-previews. Both applications check the signing certificate. A read-only URI
+**Colibry Browser** is required for previews of HTML, CSS, JS, MJS,
+TS, JSX and TSX. Both applications check the signing certificate. A read-only URI
 grant shares one temporary archive. An HTML preview includes the selected
-site directory, excluding hidden paths and common key/database extensions.
-Component previews include project JS, TS, CSS, JSON, compatible assets,
+site directory, excluding hidden paths, common key/database extensions and
+recognized non-web source files. Module and CSS previews include project JS,
+TS, CSS, JSON, compatible assets,
 input and runtime scripts. Keep secrets outside projects and inspect imported
 tasks before running them.
 
@@ -111,9 +173,19 @@ Browser serves the snapshot from memory on a random `*.localhost` origin
 bound to `127.0.0.1`. It restricts navigation, resource loading, permissions
 and workers. Stop or leave the window to end the private session. Browser has
 network permission for regular browsing; the preview policy still needs
-device-level isolation tests. Use **System WebView** for unfamiliar projects.
-This option also works without Browser, with a different signature, or when
-Browser cannot open the preview. It uses a virtual HTTPS server inside Coder.
+device-level isolation tests. Only preview trusted projects. If Browser is
+missing or incompatible, Coder stops the preview and explains how to retry.
+
+## Editing and runtime input
+
+Use **Select all → Delete** to clear a text file or **Select all → Paste** to
+replace it. Copy and Cut work on the selection. Undo reverses edits. Terminal
+shows line and character counts and offers **Top** and **End**.
+
+For C++, add `data/name.txt` to the project and open it with
+`std::ifstream input("data/name.txt");` after including `<fstream>`.
+Paths start at the project root. WASI receives a new snapshot each run.
+Writes inside the sandbox do not edit the project or the original folder.
 
 ## Packaging and validation
 
@@ -123,7 +195,9 @@ Browser, Android Center and Coder. Coder uses SDK 36, Java 17 and Python 3.9+
 reads [packs.lock](tools/packs.lock) and [prepare.py](tools/prepare.py).
 It fetches pinned archives and supporting files on the build host, verifies
 SHA-256, copies selected files without invoking npm scripts and redirects
-Flutter CanvasKit to local assets. The selected assets total approximately
+Flutter CanvasKit to local assets. It also escapes apostrophes in Kotlin's
+generated module URLs and registers the Elixir callbacks before starting
+the single-threaded AtomVM. The selected assets total approximately
 303 MB before APK compression. They are generated outside source control.
 Gradle offline mode requires a populated `CODER_CACHE` directory, default
 `~/.gradle/colibry-coder`, with files named by digest.
@@ -141,7 +215,7 @@ Source checks from the suite root:
 ./validate_apps.ps1 -ExpectedAppCount 24
 ./build_all.ps1 -Selection '16,20,24' -LocalOnly -ValidateOnly
 python -B -m unittest discover -s test-tools -p 'test_*.py'
-python -B test-tools/check_coder_browser.py --firefox
+python -B test-tools/check_coder_browser.py --firefox --clang --compiled
 ```
 
 The last check needs the verified cache and Playwright's Chromium and Firefox.

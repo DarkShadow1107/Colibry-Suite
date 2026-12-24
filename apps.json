@@ -194,6 +194,14 @@
       "Package": "com.colibry.coder",
       "SupportedAbis": ["arm64-v8a"],
       "Description": "Edit multi-file projects, run code offline and preview interactive websites on ARM64 Android 12 or later."
+    },
+    {
+      "Num": 25,
+      "Dir": "Colibry UI",
+      "Name": "UI",
+      "Type": "native",
+      "Package": "com.colibry.ui",
+      "Description": "Set a customizable Colibry home screen with five themes, app search, icons, wallpaper controls and a dimmed screensaver clock on Android 12 or later."
     }
   ]
 }
