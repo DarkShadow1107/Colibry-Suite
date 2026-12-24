@@ -10,14 +10,34 @@ confirm Android's Home-app prompt. To return to your previous launcher, open
 The app drawer has a separate **Personalize** entry for opening the studio
 without changing your Home app.
 
-## Emulator screenshots
+## Screenshots & guided tour
 
-<a href="screenshots/home.png"><img src="screenshots/home.png" width="220" alt="Colibry UI Home screen on the Pixel 7 Pro emulator"></a>
-<a href="screenshots/apps-grid.png"><img src="screenshots/apps-grid.png" width="220" alt="Colibry UI installed-app grid on the Pixel 7 Pro emulator"></a>
-<a href="screenshots/settings.png"><img src="screenshots/settings.png" width="220" alt="Colibry UI launcher settings on the Pixel 7 Pro emulator"></a>
+These full-size captures were taken on the Pixel 7 Pro Android 15 (API 35)
+emulator from the installed prebuilt Colibry UI `0.1.0+1` APK. No app build
+was run. The first five images show app screens; the last two are Android
+system handoffs. The installed APK predates the newer **Lock screen & quick
+panel** preview page in the current source, so that page is intentionally not
+pictured.
 
-Captured on the Pixel 7 Pro Android 15 (API 35) emulator using the existing
-prebuilt APK. Source changes were not built for these captures.
+<table>
+<tbody>
+<tr>
+<td><a href="../docs/img/ui/01-home.png"><img src="../docs/img/ui/01-home.png" alt="Colibry UI home with launcher setup, wallpaper, pinned-app and screensaver cards" width="300"></a><p><strong>01 · Home.</strong><br>Preview the optional launcher, reach wallpaper and personalization, browse installed apps and see the screensaver-clock handoff.</p></td>
+<td><a href="../docs/img/ui/02-app-drawer.png"><img src="../docs/img/ui/02-app-drawer.png" alt="Searchable app drawer with app icons and pin controls" width="300"></a><p><strong>02 · App drawer.</strong><br>Search launchable apps and use the star controls to pin or unpin them. The separate Personalize entry opens launcher settings.</p></td>
+</tr>
+<tr>
+<td><a href="../docs/img/ui/03-settings.png"><img src="../docs/img/ui/03-settings.png" alt="Colibry UI settings hub with Home role, appearance, icons, wallpaper and screensaver links" width="300"></a><p><strong>03 · Settings hub.</strong><br>Home-role setup, appearance, icon, wallpaper and screensaver actions are grouped in one place. Android retains system-level control.</p></td>
+<td><a href="../docs/img/ui/04-appearance.png"><img src="../docs/img/ui/04-appearance.png" alt="Appearance settings with five Colibry palettes, display modes and home-grid columns" width="300"></a><p><strong>04 · Appearance.</strong><br>Compare five original palettes, choose the device display mode and set a three-to-six-column home grid.</p></td>
+</tr>
+<tr>
+<td><a href="../docs/img/ui/05-icons-and-labels.png"><img src="../docs/img/ui/05-icons-and-labels.png" alt="Icon mask and app-label controls in Colibry UI" width="300"></a><p><strong>05 · Icons and labels.</strong><br>Change launcher icon masks and label visibility while preserving each installed app’s original artwork.</p></td>
+<td><a href="../docs/img/ui/06-android-screensaver-settings.png"><img src="../docs/img/ui/06-android-screensaver-settings.png" alt="Android Screen saver settings showing the Colibry UI clock option" width="300"></a><p><strong>06 · Android screensaver settings.</strong><br>This is an Android-owned screen. Choose whether and when the optional dimmed clock can appear; it is not a manufacturer always-on display.</p></td>
+</tr>
+<tr>
+<td colspan="2"><a href="../docs/img/ui/07-android-home-role-prompt.png"><img src="../docs/img/ui/07-android-home-role-prompt.png" alt="Android confirmation prompt for setting Colibry UI as the default Home app" width="300"></a><p><strong>07 · Android Home-role prompt.</strong><br>Android asks before changing the default launcher. The capture shows the prompt only; the choice was not confirmed.</p></td>
+</tr>
+</tbody>
+</table>
 
 ## Home and apps
 

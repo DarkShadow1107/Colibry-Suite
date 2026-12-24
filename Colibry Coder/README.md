@@ -8,12 +8,38 @@ the editor and local tools. Install a matching [Colibry Browser](../Colibry%20Br
 0.98.0+105 or later for web previews. No account or remote
 compiler is required. Android device validation is pending.
 
-## Emulator screenshots
+## Screenshots & guided tour
 
-<a href="screenshots/projects.png"><img src="screenshots/projects.png" width="280" alt="Coder project library on the Pixel 7 Pro emulator"></a>
+The full-size images below were captured on the Pixel 7 Pro Android 15
+(API 35) emulator using the installed prebuilt Coder `0.5.0+5` APK. No app
+build was run. The project and website examples are local emulator samples.
+The final image records the expected Browser handoff because Colibry Browser
+was not installed on this emulator.
 
-Captured on the Pixel 7 Pro Android 15 (API 35) emulator using the existing
-prebuilt APK. Source changes were not built for these captures.
+<table>
+<tbody>
+<tr>
+<td><a href="../docs/img/coder/01-project-library.png"><img src="../docs/img/coder/01-project-library.png" alt="Coder project library with search, sorting, pinning, New project and Import" width="300"></a><p><strong>01 · Project library.</strong><br>Find, sort and pin local projects, or start a project and import a folder or ZIP. The sample card shows a two-file C++ project.</p></td>
+<td><a href="../docs/img/coder/02-starter-catalog.png"><img src="../docs/img/coder/02-starter-catalog.png" alt="Coder starter catalog filtered to local program languages" width="300"></a><p><strong>02 · Starter catalog.</strong><br>Filter the searchable starter list by category. The Programs view groups Python, C, C++, Java, Kotlin and other local runtimes.</p></td>
+</tr>
+<tr>
+<td><a href="../docs/img/coder/03-project-setup.png"><img src="../docs/img/coder/03-project-setup.png" alt="New C++ project setup sheet with project name and Create action" width="300"></a><p><strong>03 · Project setup.</strong><br>Name the project before creating its starter files. Creating a workspace does not execute its code.</p></td>
+<td><a href="../docs/img/coder/04-cpp-editor.png"><img src="../docs/img/coder/04-cpp-editor.png" alt="C++ source editor with a starter program and Run action" width="300"></a><p><strong>04 · Source editor.</strong><br>Edit `main.cpp` with line numbers, syntax colors, a selected run target and visible run options.</p></td>
+</tr>
+<tr>
+<td><a href="../docs/img/coder/05-file-explorer.png"><img src="../docs/img/coder/05-file-explorer.png" alt="Coder file explorer listing main.cpp and its local header" width="300"></a><p><strong>05 · File explorer.</strong><br>Filter the project tree and switch between source files without leaving the editor.</p></td>
+<td><a href="../docs/img/coder/06-run-options.png"><img src="../docs/img/coder/06-run-options.png" alt="C++ run options for language standard and standard input" width="300"></a><p><strong>06 · Run options.</strong><br>Choose a C++ standard and provide standard input before execution; the terminal can reuse the source snapshot.</p></td>
+</tr>
+<tr>
+<td><a href="../docs/img/coder/07-terminal-success.png"><img src="../docs/img/coder/07-terminal-success.png" alt="Completed C++ terminal run showing Hello, C++ and exit code zero" width="300"></a><p><strong>07 · Terminal.</strong><br>A completed local Clang/WASI run reports exit code, compile and execution times, and selectable output.</p></td>
+<td><a href="../docs/img/coder/08-settings.png"><img src="../docs/img/coder/08-settings.png" alt="Coder theme, editor-size, wrapping and tools settings" width="300"></a><p><strong>08 · Editor settings.</strong><br>Choose a palette, preview text size, control wrapping and review keyboard and offline-tool help.</p></td>
+</tr>
+<tr>
+<td><a href="../docs/img/coder/09-web-editor.png"><img src="../docs/img/coder/09-web-editor.png" alt="Interactive website project open in Coder with HTML source and Preview action" width="300"></a><p><strong>09 · Web project.</strong><br>Work on a local HTML starter and choose Preview when the signed Colibry Browser companion is available.</p></td>
+<td><a href="../docs/img/coder/10-browser-handoff.png"><img src="../docs/img/coder/10-browser-handoff.png" alt="Coder console explaining that Colibry Browser must be installed for web previews" width="300"></a><p><strong>10 · Browser handoff.</strong><br>Without the matching Browser app, Coder stops the preview and explains what to install instead of silently falling back.</p></td>
+</tr>
+</tbody>
+</table>
 
 ## Run a program
 
